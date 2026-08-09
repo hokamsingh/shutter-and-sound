@@ -1,9 +1,11 @@
 /* ==========================================================================
    Shutter & Sound
-   A slow-rotating wall of Indian artwork pulled live from the Met Museum's
-   Open Access API (free, no key, CC0-only), each shown with its real title
-   and artist/culture credit on a museum-style plaque.
-   Falls back to Lorem Picsum if the Met can't be reached (offline, CORS,
+   A slow-rotating wall mixing Indian art (Met Museum API), calm/serene art
+   more broadly (Wikimedia Commons search — landscapes, gardens, moonlight,
+   portraits), and a hand-curated set of public-domain classic Bollywood
+   posters — each shown with its real title and artist/culture credit on a
+   museum-style plaque. No API keys, no backend, CC0/public-domain-only.
+   Falls back to Lorem Picsum if a source can't be reached (offline, CORS,
    flaky network) so the page never sits on a blank frame.
    ========================================================================== */
 
@@ -28,6 +30,29 @@ const CONFIG = {
   // How many candidate objects to pull per search query.
   batchSize: 60,
 
+  // Search terms hitting the Art Institute of Chicago's whole collection —
+  // calm/serene themes, not limited to Indian art, so the wall doesn't
+  // repeat as fast. Each queue refill picks one at random.
+  calmSearchTerms: [
+    "water lilies",
+    "tranquil landscape",
+    "misty mountains",
+    "garden path",
+    "moonlight",
+    "still life flowers",
+    "calm sea",
+    "woman reading",
+    "woman by window",
+    "portrait of a woman",
+  ],
+
+  // Roughly how the wall splits between sources: 15% classic Bollywood
+  // posters, and the rest split evenly between Met (Indian art) and Commons
+  // (calm/serene, broader). Numbers don't need to sum to 1 — see
+  // fetchNextPhoto's roll logic.
+  posterFrequency: 0.15,
+  metFrequency: 0.5, // of the non-poster remainder
+
   // Paste the playlist ID from a Spotify share link:
   // open.spotify.com/playlist/<THIS PART>?si=...
   spotifyPlaylistId: "2AVjI8Z57bqMJVtU3V9X1Q",
@@ -49,6 +74,45 @@ const CONFIG = {
     { name: "Hits of Bollywood", nameHi: "बॉलीवुड के हिट्स", uuid: "73a9ae9d-9d9b-4b94-a20c-63bb5e630352" },
     { name: "New Hits of Bollywood", nameHi: "बॉलीवुड के नए हिट्स", uuid: "1bbb4664-d187-49f1-b328-b2f3888fef36" },
     { name: "Goldy Evergreen", nameHi: "गोल्डी एवरग्रीन", uuid: "33fcdf94-5605-49bb-8e34-206f38c335dc" },
+  ],
+
+  // Hand-curated, individually license-verified (Commons "Public domain")
+  // classic Hindi film posters. There's no reliable bulk source for this:
+  // Commons has no umbrella "Bollywood posters" category, and Wikidata's
+  // per-film "image" property is too noisy (red-carpet photos, unrelated
+  // films, stills) to pull from automatically. All pre-1951, matching the
+  // vintage feel of the rest of the wall.
+  bollywoodPosters: [
+    {
+      title: "Devdas",
+      credit: "Dir. P.C. Barua · New Theatres, 1935",
+      url: "https://upload.wikimedia.org/wikipedia/commons/6/6d/Poster_de_Devdas_%281935%29.jpg",
+    },
+    {
+      title: "Sikandar",
+      credit: "Dir. Sohrab Modi · Minerva Movietone, 1941",
+      url: "https://upload.wikimedia.org/wikipedia/commons/b/bb/Sikandar%2C_1941%2C_Sohrab_Modi.jpg",
+    },
+    {
+      title: "Naya Sansar",
+      credit: "Bombay Talkies, 1941",
+      url: "https://upload.wikimedia.org/wikipedia/commons/7/75/Naya_Sansar_%281941%29.jpg",
+    },
+    {
+      title: "Basant",
+      credit: "Bombay Talkies, 1942",
+      url: "https://upload.wikimedia.org/wikipedia/commons/9/92/Poster_de_Basant_%281942%29.jpg",
+    },
+    {
+      title: "Prithvi Vallabh",
+      credit: "Dir. Sohrab Modi · Minerva Movietone, 1943",
+      url: "https://upload.wikimedia.org/wikipedia/commons/d/db/Prithvi_Vallabh_1943_poster.jpg",
+    },
+    {
+      title: "Jogan",
+      credit: "Dir. Kidar Sharma, 1950",
+      url: "https://upload.wikimedia.org/wikipedia/commons/4/47/Jogan_film_poster.jpg",
+    },
   ],
 };
 
@@ -108,13 +172,127 @@ const Met = {
   },
 };
 
+const Posters = {
+  queue: [],
+
+  async next() {
+    if (this.queue.length === 0) {
+      this.queue = shuffle(CONFIG.bollywoodPosters.map((_, i) => i));
+    }
+    const poster = CONFIG.bollywoodPosters[this.queue.pop()];
+    return {
+      url: poster.url,
+      title: poster.title,
+      credit: poster.credit,
+      sourceKey: "commons",
+    };
+  },
+};
+
+/* --------------------------------------------------------------------------
+   Wallpaper source: Wikimedia Commons full-text file search — calm/serene
+   themes, broader than the Met's Indian-only search. (Tried the Art
+   Institute of Chicago's API first: real Water Lilies data, but their IIIF
+   image server sends `cross-origin-resource-policy: same-origin` plus a
+   Cloudflare bot-challenge on the image bytes themselves — it blocks
+   hotlinking outright, not just scrapers, so <img>/background-image can
+   never load it from another origin. Commons has genuine Monet/Vermeer/etc.
+   scans and, like the Met, actually allows hotlinking.)
+   -------------------------------------------------------------------------- */
+
+const Calm = {
+  endpoint: "https://commons.wikimedia.org/w/api.php",
+  queue: [],
+
+  async fill() {
+    const term = CONFIG.calmSearchTerms[
+      Math.floor(Math.random() * CONFIG.calmSearchTerms.length)
+    ];
+    const params = new URLSearchParams({
+      action: "query",
+      list: "search",
+      srnamespace: "6",
+      srsearch: `${term} painting`,
+      srlimit: String(CONFIG.batchSize),
+      format: "json",
+      origin: "*",
+    });
+    const res = await fetch(`${this.endpoint}?${params}`);
+    if (!res.ok) throw new Error(`Commons search failed: ${res.status}`);
+    const data = await res.json();
+    const titles = (data?.query?.search || []).map((r) => r.title);
+    if (!titles.length) throw new Error("Commons search returned no titles");
+    this.queue = shuffle(titles);
+  },
+
+  async next() {
+    // Full-text search occasionally turns up something non-free (a modern
+    // press photo, a logo) alongside the paintings — skip those rather than
+    // trusting every hit.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (this.queue.length === 0) await this.fill();
+      const title = this.queue.pop();
+      try {
+        return await this.fetchInfo(title);
+      } catch (err) {
+        console.warn(`Commons file "${title}" unusable, trying next:`, err.message);
+      }
+    }
+    throw new Error("Calm: exhausted retries without a usable file");
+  },
+
+  async fetchInfo(title) {
+    const params = new URLSearchParams({
+      action: "query",
+      titles: title,
+      prop: "imageinfo",
+      iiprop: "url|extmetadata",
+      iiurlwidth: "1920",
+      format: "json",
+      origin: "*",
+    });
+    const res = await fetch(`${this.endpoint}?${params}`);
+    if (!res.ok) throw new Error(`Commons info failed: ${res.status}`);
+    const data = await res.json();
+    const page = Object.values(data?.query?.pages || {})[0];
+    const info = page?.imageinfo?.[0];
+    if (!info) throw new Error("No imageinfo in response");
+
+    const meta = info.extmetadata || {};
+    const license = meta.LicenseShortName?.value || "";
+    if (!/public domain|cc0|cc[\s-]?by/i.test(license)) {
+      throw new Error(`Not a clearly free license: "${license}"`);
+    }
+
+    // Some Commons files carry raw Wikidata structured-data markup appended
+    // to the caption (e.g. `label QS:Len,"..."`, `title QS:P1476,en:"..."`)
+    // — cut off the property-name token plus everything after "QS:".
+    const rawTitle = (meta.ObjectName?.value || meta.ImageDescription?.value || title.replace(/^File:/, ""))
+      .replace(/\s*\S+\s+QS:[\s\S]*$/, "");
+    const plaqueTitle = stripTags(rawTitle);
+    const credit = stripTags(meta.Artist?.value || meta.Credit?.value || "Unknown artist");
+    // Full-text search occasionally hits a scanned book page whose "Artist"
+    // field is a whole preface paragraph — not usable as a plaque credit.
+    if (plaqueTitle.length > 140 || credit.length > 140) {
+      throw new Error("Title/credit metadata too long to be a real caption");
+    }
+
+    return {
+      url: info.thumburl || info.url,
+      title: plaqueTitle,
+      credit,
+      sourceKey: "commons",
+    };
+  },
+};
+
 const Picsum = {
   async next() {
     const seed = Math.floor(Math.random() * 100000);
     return {
       url: `https://picsum.photos/seed/${seed}/1920/1080`,
-      // Unlike Met titles/credits (real external data, left untranslated),
-      // these are our own placeholder text — translate them via i18n keys.
+      // Unlike Met/poster titles/credits (real external data, left
+      // untranslated), these are our own placeholder text — use i18n keys.
       titleKey: "untitled",
       creditKey: "loremPicsum",
       sourceKey: "picsum",
@@ -122,9 +300,16 @@ const Picsum = {
   },
 };
 
+function pickSource() {
+  if (CONFIG.bollywoodPosters.length > 0 && Math.random() < CONFIG.posterFrequency) {
+    return Posters;
+  }
+  return Math.random() < CONFIG.metFrequency ? Met : Calm;
+}
+
 async function fetchNextPhoto() {
   try {
-    return await Met.next();
+    return await pickSource().next();
   } catch (err) {
     console.warn("Falling back to Picsum:", err.message);
     return Picsum.next();
@@ -176,10 +361,12 @@ let timer = null;
 let driftToggle = false;
 let lastPhoto = null;
 
+const SOURCE_I18N_KEYS = { met: "sourceMet", commons: "sourceCommons", picsum: "sourcePicsum" };
+
 function renderPlaque() {
   if (!lastPhoto) return;
   plateNo.textContent = t("plateNo", String(plateCount).padStart(3, "0"));
-  plateSource.textContent = t(lastPhoto.sourceKey === "met" ? "sourceMet" : "sourcePicsum");
+  plateSource.textContent = t(SOURCE_I18N_KEYS[lastPhoto.sourceKey]);
   plateTitle.textContent = lastPhoto.titleKey ? t(lastPhoto.titleKey) : lastPhoto.title;
   plateCredit.textContent = lastPhoto.creditKey ? t(lastPhoto.creditKey) : lastPhoto.credit;
 }
@@ -437,6 +624,7 @@ const I18N = {
     langToggleText: "हिं",
     plateNo: (n) => `Plate No. ${n}`,
     sourceMet: "The Metropolitan Museum of Art",
+    sourceCommons: "Wikimedia Commons",
     sourcePicsum: "Lorem Picsum (offline fallback)",
     untitled: "Untitled",
     loremPicsum: "Lorem Picsum",
@@ -462,6 +650,7 @@ const I18N = {
     langToggleText: "EN",
     plateNo: (n) => `पट्टिका सं. ${n}`,
     sourceMet: "मेट्रोपॉलिटन कला संग्रहालय",
+    sourceCommons: "विकिमीडिया कॉमन्स",
     sourcePicsum: "लोरम पिक्सम (ऑफ़लाइन फ़ॉलबैक)",
     untitled: "शीर्षकहीन",
     loremPicsum: "लोरम पिक्सम",
