@@ -12,9 +12,8 @@ const CONFIG = {
   rotationSeconds: 16,
 
   // Any Wikimedia Commons category of images works here. Swap this for a
-  // theme you like — e.g. "Category:Featured pictures of India" or
-  // "Category:Quality images of night skies".
-  commonsCategory: "Category:Featured pictures on Wikimedia Commons",
+  // theme you like — e.g. "Category:Quality images of night skies".
+  commonsCategory: "Category:Featured pictures of India",
 
   // How many candidate images to pull from the category per batch.
   batchSize: 60,
@@ -189,7 +188,8 @@ function scheduleNext(overrideSeconds) {
 }
 
 function goNext() {
-  scheduleNext(0.01);
+  clearTimeout(timer);
+  showNext();
 }
 
 function togglePause() {
