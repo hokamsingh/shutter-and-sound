@@ -41,6 +41,8 @@ Everything you'd want to change lives at the top of `js/app.js`, in the
 | `spotifyPlaylistId` | The ID from a Spotify playlist share link: `open.spotify.com/playlist/`**`<this part>`**`?si=...`. Swap in your own playlist any time. |
 | `weatherFallback` | `{ lat, lon, label: { en, hi } }` used for the header's weather readout when the visitor declines the geolocation prompt. |
 | `fmStations` | List of `{ name, nameHi, uuid }` FM stations, identified by their [Radio Browser](https://www.radio-browser.info/) station UUID. Stream URLs are resolved fresh at play time, not hardcoded. |
+| `unsplashAccessKey` | Free [Unsplash](https://unsplash.com/developers) demo-tier Access Key powering "curated aesthetic mode" (settings panel toggle) — a vintage/lo-fi photo wall instead of the usual rotation. It's meant to be used client-side (unlike a secret key), but demo tier is capped at 50 requests/hour; heavy use falls back to Picsum gracefully. Leave empty to hide the toggle entirely. |
+| `curatedAestheticSearchTerms` | Search terms for curated aesthetic mode — concrete nouns (vinyl record, cassette tape, polaroid camera) work far better on Unsplash than abstract mood phrases like "lofi aesthetic room", which returned weak/unrelated matches in testing. |
 
 Colors, type, and layout live in `css/style.css` as CSS custom properties at
 the top of the file (`--ink`, `--brass`, `--rust`, etc.) if you want to
@@ -71,6 +73,11 @@ retheme it.
   first interaction anywhere on the page — browsers block real page-load
   autoplay without a user gesture, so this is the closest equivalent to
   "plays on visit" that actually works reliably.
+- The gear icon next to the language pill opens **Settings**, currently
+  just "Curated aesthetic mode" — swaps the whole wall to Unsplash
+  photography (vinyl, cassettes, vintage radios, film cameras) instead of
+  the Met/Commons/poster rotation. Persists across visits via
+  localStorage. Hidden entirely if `unsplashAccessKey` isn't set.
 
 ## Host it
 
@@ -123,3 +130,12 @@ It's a static site — any of these work with zero configuration:
   `<audio>` tag; [Radio Browser](https://www.radio-browser.info/) is only
   used to resolve the current live URL for a station's UUID, not to proxy
   the audio.
+- Curated aesthetic mode uses the [Unsplash API](https://unsplash.com/developers)
+  under the Unsplash License (free for commercial/noncommercial use, no
+  permission needed). Every photo fires the required download-tracking
+  ping per Unsplash's API guidelines, and the plaque credits the real
+  photographer by name. An Unsplash "Illustrations" tab exists on their
+  website with a closer match to a Pinterest-style vibe board, but it
+  isn't exposed through the public API, and several of those thumbnails
+  are Unsplash+ (paid-subscription-only) anyway — so this uses their
+  regular free Photos search instead.
