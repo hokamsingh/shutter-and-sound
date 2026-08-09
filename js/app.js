@@ -11,11 +11,20 @@ const CONFIG = {
   // How long each photograph stays on screen, in seconds.
   rotationSeconds: 16,
 
-  // Any Wikimedia Commons category of images works here. Swap this for a
-  // theme you like — e.g. "Category:Quality images of night skies".
-  commonsCategory: "Category:Featured pictures of India",
+  // Any Wikimedia Commons categories work here — mix in your own themes,
+  // e.g. "Category:Quality images of night skies". Each queue refill picks
+  // one category at random, so the wall cycles through all of them over time.
+  commonsCategories: [
+    "Category:Mughal miniatures",
+    "Category:Rajput painting",
+    "Category:Pahari painting",
+    "Category:Madhubani painting",
+    "Category:Tanjore paintings",
+    "Category:Kalighat painting",
+    "Category:Warli paintings",
+  ],
 
-  // How many candidate images to pull from the category per batch.
+  // How many candidate images to pull from a category per batch.
   batchSize: 60,
 
   // Paste the playlist ID from a Spotify share link:
@@ -32,10 +41,13 @@ const Commons = {
   queue: [],
 
   async fill() {
+    const category = CONFIG.commonsCategories[
+      Math.floor(Math.random() * CONFIG.commonsCategories.length)
+    ];
     const params = new URLSearchParams({
       action: "query",
       list: "categorymembers",
-      cmtitle: CONFIG.commonsCategory,
+      cmtitle: category,
       cmtype: "file",
       cmlimit: String(CONFIG.batchSize),
       format: "json",

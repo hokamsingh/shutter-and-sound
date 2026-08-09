@@ -28,7 +28,7 @@ Everything you'd want to change lives at the top of `js/app.js`, in the
 | Setting | What it does |
 |---|---|
 | `rotationSeconds` | How long each photograph stays up before the next one fades in. |
-| `commonsCategory` | Which Wikimedia Commons category to pull from. Try `"Category:Featured pictures of India"`, `"Category:Quality images of night skies"`, or browse [commons.wikimedia.org](https://commons.wikimedia.org) for one you like — any category made of files works. |
+| `commonsCategories` | List of Wikimedia Commons categories to pull from — each queue refill picks one at random. Defaults to Indian painting categories (Mughal miniatures, Rajput, Pahari, Madhubani, Tanjore, Kalighat, Warli). Browse [commons.wikimedia.org](https://commons.wikimedia.org) for others — any category made of files works. |
 | `batchSize` | How many candidate images to fetch per batch before reshuffling. |
 | `spotifyPlaylistId` | The ID from a Spotify playlist share link: `open.spotify.com/playlist/`**`<this part>`**`?si=...`. Swap in your own playlist any time. |
 
