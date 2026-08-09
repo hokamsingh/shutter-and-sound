@@ -1,0 +1,302 @@
+/* ==========================================================================
+   Shutter & Sound — design tokens
+   A quiet gallery wall, not a party wallpaper. Everything defers to the
+   photograph; the plaque is the one piece of furniture in the room.
+   ========================================================================== */
+
+:root {
+  --ink: #15130f;
+  --ink-2: #1d1a14;
+  --bone: #ece5d4;
+  --bone-dim: #ab9f88;
+  --brass: #b6883f;
+  --brass-bright: #d9ad5f;
+  --rust: #a5432a;
+  --glass-bg: rgba(21, 19, 15, 0.58);
+  --glass-border: rgba(182, 136, 63, 0.35);
+  --radius: 3px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --rotation-seconds: 16; /* keep in sync with CONFIG.rotationSeconds in js/app.js */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--ink);
+  color: var(--bone);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  overflow: hidden;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Stage — two crossfading photograph layers with a slow Ken Burns drift
+   -------------------------------------------------------------------------- */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  background: var(--ink);
+}
+
+.frame {
+  position: absolute;
+  inset: -3%; /* overscan so the Ken Burns zoom never reveals an edge */
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity 1.8s var(--ease);
+  will-change: opacity, transform;
+}
+
+.frame.is-active {
+  opacity: 1;
+  animation: kenburns calc(var(--rotation-seconds) * 1s + 2s) var(--ease) forwards;
+}
+
+.frame.is-active.drift-b {
+  animation-name: kenburns-alt;
+}
+
+@keyframes kenburns {
+  from { transform: scale(1.0) translate(0, 0); }
+  to   { transform: scale(1.09) translate(-1.2%, 0.6%); }
+}
+
+@keyframes kenburns-alt {
+  from { transform: scale(1.03) translate(0.8%, -0.4%); }
+  to   { transform: scale(1.12) translate(0, 0.8%); }
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 12% 88%, rgba(21,19,15,0.72) 0%, rgba(21,19,15,0) 42%),
+    radial-gradient(ellipse at 50% 120%, rgba(21,19,15,0.55) 0%, rgba(21,19,15,0) 55%),
+    linear-gradient(180deg, rgba(21,19,15,0.35) 0%, rgba(21,19,15,0) 22%, rgba(21,19,15,0) 70%, rgba(21,19,15,0.65) 100%);
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+/* --------------------------------------------------------------------------
+   Mark
+   -------------------------------------------------------------------------- */
+
+.mark {
+  position: fixed;
+  top: 28px;
+  left: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--bone-dim);
+  z-index: 5;
+}
+
+.mark__glyph {
+  color: var(--brass-bright);
+  font-size: 14px;
+}
+
+/* --------------------------------------------------------------------------
+   Sound toggle + panel
+   -------------------------------------------------------------------------- */
+
+.soundToggle {
+  position: fixed;
+  top: 24px;
+  right: 32px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 16px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--bone);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.soundToggle:hover { border-color: var(--brass-bright); }
+
+.soundToggle__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bone-dim);
+  transition: background 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.soundToggle[aria-expanded="true"] .soundToggle__dot {
+  background: var(--rust);
+  box-shadow: 0 0 8px rgba(165, 67, 42, 0.9);
+}
+
+.soundPanel {
+  position: fixed;
+  top: 70px;
+  right: 32px;
+  z-index: 6;
+  width: min(360px, calc(100vw - 64px));
+  padding: 10px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+  animation: dropIn 0.25s var(--ease);
+}
+
+.soundPanel[hidden] { display: none; }
+
+@keyframes dropIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* --------------------------------------------------------------------------
+   Plaque — the signature element. A museum wall-label, pinned in the
+   bottom-left corner, that happens to be telling you what you're looking at.
+   -------------------------------------------------------------------------- */
+
+.plaque {
+  position: fixed;
+  left: 32px;
+  bottom: 84px;
+  z-index: 5;
+  max-width: min(480px, calc(100vw - 64px));
+  padding: 20px 24px 18px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-left: 3px solid var(--brass);
+  border-radius: var(--radius);
+  backdrop-filter: blur(6px);
+}
+
+.plaque__pin {
+  position: absolute;
+  top: -6px;
+  left: 20px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--brass-bright), var(--brass) 60%, #7a5b28 100%);
+  box-shadow: 0 2px 3px rgba(0,0,0,0.5);
+}
+
+.plaque__eyebrow {
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass-bright);
+}
+
+.plaque__dot { color: var(--bone-dim); margin: 0 2px; }
+
+.plaque__title {
+  margin: 0 0 8px;
+  font-family: "Fraunces", Georgia, serif;
+  font-optical-sizing: auto;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(22px, 3vw, 32px);
+  line-height: 1.18;
+  color: var(--bone);
+}
+
+.plaque__credit {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bone-dim);
+}
+
+/* --------------------------------------------------------------------------
+   Controls
+   -------------------------------------------------------------------------- */
+
+.controls {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+
+.controls button {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  color: var(--bone);
+  font-size: 13px;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+
+.controls button:hover {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+  transform: translateY(-1px);
+}
+
+.controls button:active { transform: translateY(0); }
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 560px) {
+  .mark { top: 18px; left: 18px; }
+  .soundToggle { top: 16px; right: 18px; }
+  .soundPanel { top: 62px; right: 18px; }
+  .plaque { left: 18px; right: 18px; bottom: 78px; max-width: none; }
+  .controls { right: 18px; bottom: 18px; }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion — keep the crossfade, drop the drift and grain
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .frame.is-active,
+  .frame.is-active.drift-b {
+    animation: none;
+    transform: scale(1);
+  }
+  .grain { display: none; }
+}
