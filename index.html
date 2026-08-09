@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <title>Shutter &amp; Sound</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="A slow-rotating wall of the internet's featured photographs, with a soundtrack." />
+<meta name="description" content="A slow-rotating wall of museum artwork, with a Spotify playlist and Indian FM radio playing alongside it." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link
@@ -39,16 +39,32 @@
   </button>
 
   <div class="soundPanel" id="soundPanel" hidden>
-    <iframe
-      id="spotifyFrame"
-      title="Playlist"
-      src=""
-      width="100%"
-      height="152"
-      frameborder="0"
-      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-      loading="lazy"
-    ></iframe>
+    <div class="soundPanel__tabs" role="tablist">
+      <button type="button" class="soundPanel__tab is-active" id="tabPlaylist" role="tab" aria-selected="true" aria-controls="playlistView">Playlist</button>
+      <button type="button" class="soundPanel__tab" id="tabFM" role="tab" aria-selected="false" aria-controls="fmView">FM</button>
+    </div>
+
+    <div class="soundPanel__view" id="playlistView">
+      <iframe
+        id="spotifyFrame"
+        title="Playlist"
+        src=""
+        width="100%"
+        height="152"
+        frameborder="0"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div class="soundPanel__view" id="fmView" hidden>
+      <div class="fmStations" id="fmStations"></div>
+      <div class="fmPlayer">
+        <span class="fmPlayer__onair" id="fmOnAir" aria-hidden="true"></span>
+        <span class="fmPlayer__now" id="fmNowPlaying">Pick a station</span>
+      </div>
+      <audio id="fmAudio" preload="none"></audio>
+    </div>
   </div>
 
   <main class="plaque" id="plaque" aria-live="polite">
@@ -62,10 +78,10 @@
     <p class="plaque__credit" id="plateCredit"></p>
   </main>
 
-  <nav class="controls" aria-label="Wallpaper controls">
-    <button id="prevBtn" type="button" aria-label="Previous photograph">&larr;</button>
-    <button id="pauseBtn" type="button" aria-label="Pause rotation">&#10073;&#10073;</button>
-    <button id="nextBtn" type="button" aria-label="Next photograph">&rarr;</button>
+  <nav class="controls" aria-label="Music controls">
+    <button id="prevBtn" type="button" aria-label="Previous FM station">&larr;</button>
+    <button id="playPauseBtn" type="button" aria-label="Play FM radio">&#9654;</button>
+    <button id="nextBtn" type="button" aria-label="Next FM station">&rarr;</button>
   </nav>
 
   <script src="js/app.js"></script>

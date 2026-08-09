@@ -53,7 +53,10 @@ button {
 .frame {
   position: absolute;
   inset: -3%; /* overscan so the Ken Burns zoom never reveals an edge */
-  background-position: center;
+  /* Most source artwork is portrait miniatures/figures — on a wide viewport,
+     cover-fit crops the top and bottom to fill the width. Biasing toward the
+     top keeps faces/heads in frame instead of getting clipped off. */
+  background-position: center 22%;
   background-size: cover;
   background-repeat: no-repeat;
   opacity: 0;
@@ -210,6 +213,88 @@ button {
 @keyframes dropIn {
   from { opacity: 0; transform: translateY(-6px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+.soundPanel__tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.soundPanel__tab {
+  flex: 1;
+  padding: 7px 0;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  color: var(--bone-dim);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.soundPanel__tab:hover { color: var(--bone); }
+
+.soundPanel__tab.is-active {
+  color: var(--ink);
+  background: var(--brass-bright);
+  border-color: var(--brass-bright);
+}
+
+.soundPanel__view[hidden] { display: none; }
+
+.fmStations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.fmStations__btn {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--bone-dim);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.fmStations__btn:hover { border-color: var(--brass-bright); color: var(--bone); }
+
+.fmStations__btn.is-active {
+  color: var(--brass-bright);
+  border-color: var(--brass-bright);
+}
+
+.fmPlayer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 2px;
+  font-size: 12px;
+  color: var(--bone-dim);
+}
+
+.fmPlayer__onair {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bone-dim);
+  flex-shrink: 0;
+}
+
+.fmPlayer__onair.is-live {
+  background: var(--rust);
+  box-shadow: 0 0 8px rgba(165, 67, 42, 0.9);
+  animation: onAirPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes onAirPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 /* --------------------------------------------------------------------------
