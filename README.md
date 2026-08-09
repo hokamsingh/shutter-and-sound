@@ -31,11 +31,11 @@ Everything you'd want to change lives at the top of `js/app.js`, in the
 | `rotationSeconds` | How long each photograph stays up before the next one fades in. |
 | `metSearchTerms` | List of search terms hitting the Met's Asian Art department — each queue refill picks one at random. Defaults to Indian painting styles (Mughal, Rajput, Pahari, Company, Deccani, Kalighat, miniature). Only CC0 objects with images are shown. |
 | `metDepartmentId` | The Met department to search within. Defaults to `6` (Asian Art). See the [departments endpoint](https://collectionapi.metmuseum.org/public/collection/v1/departments) for others. |
-| `calmSearchTerms` | Search terms hitting Wikimedia Commons' full-text file search (not the Met) — calm/serene themes broader than just Indian art (water lilies, landscapes, gardens, moonlight, portraits). Each queue refill picks one at random. Only public-domain / CC0 / CC-BY(-SA) results are shown. |
+| `calmSearchTerms` | Search terms hitting Wikimedia Commons' full-text file search (not the Met) — calm/serene themes and named painters (Ravi Varma, Rembrandt, Vermeer, Botticelli, Renoir, Bouguereau, Van Gogh, Da Vinci, etc.) broader than just Indian art. Each queue refill picks one at random. Only public-domain / CC0 / CC-BY(-SA) *image* results are shown — book-scan PDFs, TIFFs, and videos are filtered out even if the title matches. |
 | `bollywoodPosters` | Hand-curated, individually license-verified classic Hindi film posters (`{ title, credit, url }`), all pre-1951 and confirmed "Public domain" on Commons. There's no reliable bulk source for these — Commons has no umbrella poster category. |
 | `posterFrequency` | Fraction (0–1) of wall turns that show a Bollywood poster instead of art. Kept low since there are only a handful of posters. |
 | `metFrequency` | Of the non-poster turns, the fraction that pull from the Met (Indian art) vs. Commons (calm/serene, broader). |
-| `batchSize` | How many candidate objects to fetch per search query before reshuffling. |
+| `batchSize` | How many candidate objects to fetch per search query before reshuffling. Kept fairly low on purpose — a bigger batch means more turns showing images from the same search term before it rotates, which is most of what made the wall feel repetitive. |
 | `spotifyPlaylistId` | The ID from a Spotify playlist share link: `open.spotify.com/playlist/`**`<this part>`**`?si=...`. Swap in your own playlist any time. |
 | `weatherFallback` | `{ lat, lon, label: { en, hi } }` used for the header's weather readout when the visitor declines the geolocation prompt. |
 | `fmStations` | List of `{ name, nameHi, uuid }` FM stations, identified by their [Radio Browser](https://www.radio-browser.info/) station UUID. Stream URLs are resolved fresh at play time, not hardcoded. |
@@ -80,7 +80,9 @@ It's a static site — any of these work with zero configuration:
 
 - Indian art comes from the [Met Open Access
   API](https://metmuseum.github.io/), which is free to use without a key.
-  Only objects flagged `isPublicDomain` (CC0) are shown.
+  Only objects flagged `isPublicDomain` (CC0) are shown. Repeated search
+  terms pull a random window of the results rather than always the same
+  top-relevance slice, so re-hitting a term doesn't just replay the same set.
 - Calm/serene art comes from a Wikimedia Commons full-text file search
   (public, no key). Results are filtered to a clearly free license
   (public domain / CC0 / CC-BY / CC-BY-SA) and sanity-checked for garbled
