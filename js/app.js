@@ -35,6 +35,21 @@ const CONFIG = {
   // Used for the weather readout when the visitor declines the geolocation
   // prompt (or their browser lacks it).
   weatherFallback: { lat: 28.6139, lon: 77.2090, label: "New Delhi" },
+
+  // FM stations, identified by their Radio Browser (radio-browser.info)
+  // station UUID. The live stream URL is resolved at play time via their
+  // /json/url/<uuid> endpoint rather than hardcoded, so a station whose
+  // server IP changes doesn't silently break the page. Vividh Bharti and a
+  // couple of other candidates were dropped from this shortlist — their
+  // streams are HLS (.m3u8) or plain http, which don't play reliably via a
+  // plain <audio> tag on an https page.
+  fmStations: [
+    { name: "Retro Bollywood", uuid: "12f9a2e7-c667-47c9-81de-96bbd79e6375" },
+    { name: "Retro Bollywood 90s", uuid: "6560f39b-7a31-4f77-abf1-8cb9528c51c0" },
+    { name: "Hits of Bollywood", uuid: "73a9ae9d-9d9b-4b94-a20c-63bb5e630352" },
+    { name: "New Hits of Bollywood", uuid: "1bbb4664-d187-49f1-b328-b2f3888fef36" },
+    { name: "Goldy Evergreen", uuid: "33fcdf94-5605-49bb-8e34-206f38c335dc" },
+  ],
 };
 
 /* --------------------------------------------------------------------------
@@ -148,7 +163,6 @@ const plateNo = document.getElementById("plateNo");
 const plateSource = document.getElementById("plateSource");
 const plateTitle = document.getElementById("plateTitle");
 const plateCredit = document.getElementById("plateCredit");
-const pauseBtn = document.getElementById("pauseBtn");
 
 document.documentElement.style.setProperty("--rotation-seconds", CONFIG.rotationSeconds);
 
@@ -204,16 +218,12 @@ function goNext() {
 
 function togglePause() {
   paused = !paused;
-  pauseBtn.innerHTML = paused ? "&#9654;" : "&#10073;&#10073;";
-  pauseBtn.setAttribute("aria-label", paused ? "Resume rotation" : "Pause rotation");
   if (!paused) scheduleNext();
   else clearTimeout(timer);
 }
 
-document.getElementById("nextBtn").addEventListener("click", goNext);
-document.getElementById("prevBtn").addEventListener("click", goNext); // history isn't kept; "prev" surfaces a new plate too
-document.getElementById("pauseBtn").addEventListener("click", togglePause);
-
+// The wall is keyboard-controlled only — the on-screen bottom-right buttons
+// are music transport (see the FM section below), not wall navigation.
 document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") goNext();
   if (e.key === " ") { e.preventDefault(); togglePause(); }
@@ -222,7 +232,10 @@ document.addEventListener("keydown", (e) => {
 showNext();
 
 /* --------------------------------------------------------------------------
-   Sound panel — loads the Spotify embed only once opened
+   Sound panel — Playlist (Spotify) / FM tabs. The Spotify iframe only has
+   its own play controls, no postMessage API wired up, so switching to the
+   FM tab unmounts it (clears src) to stop playback rather than leaving two
+   audio sources running at once.
    -------------------------------------------------------------------------- */
 
 const soundToggle = document.getElementById("soundToggle");
@@ -230,8 +243,17 @@ const soundPanel = document.getElementById("soundPanel");
 const soundDot = document.getElementById("soundDot");
 const soundLabel = document.getElementById("soundToggleLabel");
 const spotifyFrame = document.getElementById("spotifyFrame");
+const tabPlaylist = document.getElementById("tabPlaylist");
+const tabFM = document.getElementById("tabFM");
+const playlistView = document.getElementById("playlistView");
+const fmView = document.getElementById("fmView");
 
 let soundLoaded = false;
+
+function loadSpotify() {
+  spotifyFrame.src = `https://open.spotify.com/embed/playlist/${CONFIG.spotifyPlaylistId}?utm_source=generator&theme=0`;
+  soundLoaded = true;
+}
 
 soundToggle.addEventListener("click", () => {
   const isOpen = soundToggle.getAttribute("aria-expanded") === "true";
@@ -241,9 +263,132 @@ soundToggle.addEventListener("click", () => {
   soundPanel.hidden = !next;
   soundLabel.textContent = next ? "Hide music" : "Play music";
 
-  if (next && !soundLoaded) {
-    spotifyFrame.src = `https://open.spotify.com/embed/playlist/${CONFIG.spotifyPlaylistId}?utm_source=generator&theme=0`;
-    soundLoaded = true;
+  if (next && !soundLoaded && tabPlaylist.classList.contains("is-active")) {
+    loadSpotify();
+  }
+});
+
+function setActiveTab(tab) {
+  const isPlaylist = tab === "playlist";
+
+  tabPlaylist.classList.toggle("is-active", isPlaylist);
+  tabPlaylist.setAttribute("aria-selected", String(isPlaylist));
+  tabFM.classList.toggle("is-active", !isPlaylist);
+  tabFM.setAttribute("aria-selected", String(!isPlaylist));
+
+  playlistView.hidden = !isPlaylist;
+  fmView.hidden = isPlaylist;
+
+  if (isPlaylist) {
+    stopFM();
+    if (!soundLoaded) loadSpotify();
+  } else {
+    spotifyFrame.src = "";
+    soundLoaded = false;
+  }
+}
+
+tabPlaylist.addEventListener("click", () => setActiveTab("playlist"));
+tabFM.addEventListener("click", () => setActiveTab("fm"));
+
+/* --------------------------------------------------------------------------
+   FM radio — station list lives in the panel, transport (prev/play-pause/
+   next) is the bottom-right nav. Stream URLs are resolved fresh from
+   Radio Browser at play time rather than hardcoded.
+   -------------------------------------------------------------------------- */
+
+const fmStationsEl = document.getElementById("fmStations");
+const fmNowPlaying = document.getElementById("fmNowPlaying");
+const fmOnAir = document.getElementById("fmOnAir");
+const fmAudio = document.getElementById("fmAudio");
+const prevBtn = document.getElementById("prevBtn");
+const playPauseBtn = document.getElementById("playPauseBtn");
+const nextBtn = document.getElementById("nextBtn");
+
+let fmIndex = -1;
+
+CONFIG.fmStations.forEach((station, i) => {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "fmStations__btn";
+  btn.textContent = station.name;
+  btn.addEventListener("click", () => playStation(i));
+  fmStationsEl.appendChild(btn);
+});
+
+function renderStationButtons() {
+  [...fmStationsEl.children].forEach((btn, i) => {
+    btn.classList.toggle("is-active", i === fmIndex);
+  });
+}
+
+function setPlayingUI(isPlaying) {
+  playPauseBtn.innerHTML = isPlaying ? "&#10073;&#10073;" : "&#9654;";
+  playPauseBtn.setAttribute("aria-label", isPlaying ? "Pause FM radio" : "Play FM radio");
+  fmOnAir.classList.toggle("is-live", isPlaying);
+}
+
+async function resolveStationUrl(uuid) {
+  const res = await fetch(`https://de1.api.radio-browser.info/json/url/${uuid}`);
+  if (!res.ok) throw new Error(`Resolve failed: ${res.status}`);
+  const data = await res.json();
+  if (!data.url) throw new Error("No stream url in resolve response");
+  return data.url;
+}
+
+async function playStation(index, attempt = 0) {
+  if (attempt >= CONFIG.fmStations.length) {
+    fmNowPlaying.textContent = "No stations available right now";
+    setPlayingUI(false);
+    return;
+  }
+
+  const station = CONFIG.fmStations[index];
+  fmIndex = index;
+  renderStationButtons();
+  fmNowPlaying.textContent = `Tuning ${station.name}…`;
+  setPlayingUI(false);
+
+  try {
+    const url = await resolveStationUrl(station.uuid);
+    fmAudio.src = url;
+    await fmAudio.play();
+    fmNowPlaying.textContent = station.name;
+    setPlayingUI(true);
+  } catch (err) {
+    console.warn(`FM station "${station.name}" failed, trying next:`, err.message);
+    playStation((index + 1) % CONFIG.fmStations.length, attempt + 1);
+  }
+}
+
+function stopFM() {
+  fmAudio.pause();
+  setPlayingUI(false);
+}
+
+fmAudio.addEventListener("error", () => {
+  if (fmIndex >= 0) playStation((fmIndex + 1) % CONFIG.fmStations.length);
+});
+
+prevBtn.addEventListener("click", () => {
+  const next = fmIndex <= 0 ? CONFIG.fmStations.length - 1 : fmIndex - 1;
+  playStation(next);
+});
+
+nextBtn.addEventListener("click", () => {
+  playStation(fmIndex < 0 ? 0 : (fmIndex + 1) % CONFIG.fmStations.length);
+});
+
+playPauseBtn.addEventListener("click", () => {
+  if (fmIndex === -1) {
+    playStation(0);
+  } else if (fmAudio.paused) {
+    // Re-resolve rather than just calling .play() — live stream redirects
+    // carry a short-lived token, so a stale src can fail on resume.
+    playStation(fmIndex);
+  } else {
+    fmAudio.pause();
+    setPlayingUI(false);
   }
 });
 
