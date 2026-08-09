@@ -5,15 +5,15 @@
    ========================================================================== */
 
 :root {
-  --ink: #15130f;
-  --ink-2: #1d1a14;
-  --bone: #ece5d4;
-  --bone-dim: #ab9f88;
-  --brass: #b6883f;
-  --brass-bright: #d9ad5f;
-  --rust: #a5432a;
-  --glass-bg: rgba(21, 19, 15, 0.58);
-  --glass-border: rgba(182, 136, 63, 0.35);
+  --ink: #1c0f08;
+  --ink-2: #26140a;
+  --bone: #f3e6c8;
+  --bone-dim: #c7a878;
+  --brass: #d1932c;
+  --brass-bright: #f4b942;
+  --rust: #c1440e;
+  --glass-bg: rgba(28, 15, 8, 0.6);
+  --glass-border: rgba(209, 147, 44, 0.38);
   --radius: 3px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --rotation-seconds: 16; /* keep in sync with CONFIG.rotationSeconds in js/app.js */
@@ -86,9 +86,19 @@ button {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 12% 88%, rgba(21,19,15,0.72) 0%, rgba(21,19,15,0) 42%),
-    radial-gradient(ellipse at 50% 120%, rgba(21,19,15,0.55) 0%, rgba(21,19,15,0) 55%),
-    linear-gradient(180deg, rgba(21,19,15,0.35) 0%, rgba(21,19,15,0) 22%, rgba(21,19,15,0) 70%, rgba(21,19,15,0.65) 100%);
+    radial-gradient(ellipse at 12% 88%, rgba(28,15,8,0.72) 0%, rgba(28,15,8,0) 42%),
+    radial-gradient(ellipse at 50% 120%, rgba(28,15,8,0.55) 0%, rgba(28,15,8,0) 55%),
+    linear-gradient(180deg, rgba(28,15,8,0.35) 0%, rgba(28,15,8,0) 22%, rgba(28,15,8,0) 70%, rgba(28,15,8,0.65) 100%);
+}
+
+.jali {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><g fill='none' stroke='%23f4b942' stroke-width='1'><path d='M32 0 L64 32 L32 64 L0 32 Z'/><circle cx='32' cy='32' r='9'/></g></svg>");
+  background-size: 64px 64px;
 }
 
 .grain {
@@ -208,7 +218,7 @@ button {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, var(--brass-bright), var(--brass) 60%, #7a5b28 100%);
+  background: radial-gradient(circle at 35% 30%, var(--brass-bright), var(--brass) 60%, #7a4a10 100%);
   box-shadow: 0 2px 3px rgba(0,0,0,0.5);
 }
 
