@@ -1,10 +1,11 @@
 /* ==========================================================================
    Shutter & Sound
    A slow-rotating wall mixing Indian art (Met Museum API), calm/serene art
-   more broadly (Wikimedia Commons search — landscapes, gardens, moonlight,
-   portraits), and a hand-curated set of public-domain classic Bollywood
-   posters — each shown with its real title and artist/culture credit on a
-   museum-style plaque. No API keys, no backend, CC0/public-domain-only.
+   more broadly (Wikimedia Commons search — landscapes, moonlight, portraits,
+   and named painters like Ravi Varma, Rembrandt, Vermeer, Monet), and a
+   hand-curated set of public-domain classic Bollywood posters — each shown
+   with its real title and artist/culture credit on a museum-style plaque.
+   No API keys, no backend, CC0/public-domain-only.
    Falls back to Lorem Picsum if a source can't be reached (offline, CORS,
    flaky network) so the page never sits on a blank frame.
    ========================================================================== */
@@ -27,23 +28,39 @@ const CONFIG = {
     "Indian miniature painting",
   ],
 
-  // How many candidate objects to pull per search query.
-  batchSize: 60,
+  // How many candidate objects to pull per search query before reshuffling.
+  // Kept fairly low on purpose — a bigger batch means more turns showing
+  // images from the same search term before the term rotates, which is
+  // most of why the wall felt repetitive.
+  batchSize: 24,
 
-  // Search terms hitting the Art Institute of Chicago's whole collection —
-  // calm/serene themes, not limited to Indian art, so the wall doesn't
-  // repeat as fast. Each queue refill picks one at random.
+  // Search terms hitting Wikimedia Commons' full-text file search — calm/
+  // serene themes and named painters, broader than just Indian art, so the
+  // wall doesn't repeat as fast. Each queue refill picks one at random.
+  // Named-painter terms return far cleaner results than generic theme
+  // words (which pull in book-scan PDFs, unrelated photos, etc.) — Commons'
+  // relevance ranking for "Rembrandt painting" is basically all Rembrandt,
+  // while "garden" alone pulls in anything mentioning a garden.
   calmSearchTerms: [
-    "water lilies",
-    "tranquil landscape",
-    "misty mountains",
-    "garden path",
-    "moonlight",
-    "still life flowers",
-    "calm sea",
-    "woman reading",
-    "woman by window",
-    "portrait of a woman",
+    "water lilies painting",
+    "tranquil landscape painting",
+    "misty mountains painting",
+    "garden path painting",
+    "moonlight painting",
+    "still life flowers painting",
+    "young woman portrait painting",
+    "girl portrait painting",
+    "Raja Ravi Varma painting",
+    "Abanindranath Tagore painting",
+    "Amrita Sher-Gil painting",
+    "Rembrandt painting",
+    "Vermeer painting",
+    "Botticelli painting",
+    "Renoir painting",
+    "William Bouguereau painting",
+    "Vincent van Gogh painting",
+    "Leonardo da Vinci painting",
+    "Claude Monet painting",
   ],
 
   // Roughly how the wall splits between sources: 15% classic Bollywood
@@ -136,9 +153,14 @@ const Met = {
     const res = await fetch(`${this.endpoint}/search?${params}`);
     if (!res.ok) throw new Error(`Met search failed: ${res.status}`);
     const data = await res.json();
-    const ids = (data.objectIDs || []).slice(0, CONFIG.batchSize);
-    if (!ids.length) throw new Error("Met search returned no objects");
-    this.queue = shuffle(ids);
+    const allIds = data.objectIDs || [];
+    if (!allIds.length) throw new Error("Met search returned no objects");
+    // Always slicing from the front means re-picking the same search term
+    // later pulls the exact same top-relevance results — a big part of why
+    // the wall felt repetitive. Take a random window instead.
+    const maxStart = Math.max(0, allIds.length - CONFIG.batchSize);
+    const start = Math.floor(Math.random() * (maxStart + 1));
+    this.queue = shuffle(allIds.slice(start, start + CONFIG.batchSize));
   },
 
   async next() {
@@ -212,7 +234,7 @@ const Calm = {
       action: "query",
       list: "search",
       srnamespace: "6",
-      srsearch: `${term} painting`,
+      srsearch: term,
       srlimit: String(CONFIG.batchSize),
       format: "json",
       origin: "*",
@@ -220,8 +242,13 @@ const Calm = {
     const res = await fetch(`${this.endpoint}?${params}`);
     if (!res.ok) throw new Error(`Commons search failed: ${res.status}`);
     const data = await res.json();
-    const titles = (data?.query?.search || []).map((r) => r.title);
-    if (!titles.length) throw new Error("Commons search returned no titles");
+    // Full-text search turns up book-scan PDFs, TIFF plates, and video
+    // files alongside the actual paintings — a title match doesn't mean
+    // it's a paintable image. Filter to real image formats up front.
+    const titles = (data?.query?.search || [])
+      .map((r) => r.title)
+      .filter((title) => /\.(jpe?g|png|gif|webp)$/i.test(title));
+    if (!titles.length) throw new Error("Commons search returned no usable images");
     this.queue = shuffle(titles);
   },
 
