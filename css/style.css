@@ -133,6 +133,21 @@ button {
   font-size: 14px;
 }
 
+.mark__dot {
+  color: var(--bone-dim);
+  opacity: 0.6;
+}
+
+.mark__clock,
+.mark__weather {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 720px) {
+  .mark__weather { display: none; }
+}
+
 /* --------------------------------------------------------------------------
    Sound toggle + panel
    -------------------------------------------------------------------------- */
