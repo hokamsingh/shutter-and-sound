@@ -255,6 +255,23 @@ button {
   color: var(--bone-dim);
 }
 
+.settingsPanel__row--spaced {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.plaque__eyebrow a,
+.plaque__credit a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.plaque__eyebrow a:hover,
+.plaque__credit a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 720px) {
   .mark__weather { display: none; }
 }

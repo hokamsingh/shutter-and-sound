@@ -177,6 +177,13 @@ const CONFIG = {
   // unsplash.com/developers (demo tier: 50 requests/hour, no approval
   // wait). Leave empty to disable the toggle entirely.
   unsplashAccessKey: "vXiwIZS0fWGaq7BnsLU5wljtsjbzikMW2J0md7lnRY4",
+
+  // Second curated-aesthetic source, alternated with Unsplash — 200
+  // requests/hour on the free tier vs Unsplash's 50, so between the two
+  // there's real headroom. Get your own free key at pexels.com/api
+  // (instant, no approval wait). Leave empty to use Unsplash only.
+  pexelsApiKey: "yFJr2THVr73DBS2re1x1NHJPqbIj2yoModiOXflzYQIWSxAKKPfHvgxv",
+
   curatedAestheticSearchTerms: [
     "vinyl record",
     "cassette tape",
@@ -418,12 +425,17 @@ const Picsum = {
 };
 
 /* --------------------------------------------------------------------------
-   Wallpaper source: Unsplash — only used in "curated aesthetic" mode
-   (settings panel toggle), instead of the usual Met/Commons/poster mix.
+   Wallpaper sources: Unsplash and Pexels — only used in "curated aesthetic"
+   mode (settings panel toggle), instead of the usual Met/Commons/poster
+   mix. Alternated so the combined free-tier headroom (50/hr + 200/hr) goes
+   further than either alone. Both require a visible photographer credit
+   linking back to their profile, and a link back to the platform itself —
+   see sourceUrl/creditUrl below and how renderPlaque uses them.
    -------------------------------------------------------------------------- */
 
 const Unsplash = {
   endpoint: "https://api.unsplash.com/photos/random",
+  homeUrl: "https://unsplash.com",
   lastTerm: null,
 
   async next() {
@@ -449,15 +461,60 @@ const Unsplash = {
       url: data.urls.regular,
       title: data.description || data.alt_description || "Untitled",
       credit: data.user?.name || "Unsplash",
+      creditUrl: data.user?.links?.html,
       sourceKey: "unsplash",
+      sourceUrl: this.homeUrl,
+    };
+  },
+};
+
+const Pexels = {
+  endpoint: "https://api.pexels.com/v1/search",
+  homeUrl: "https://www.pexels.com",
+  lastTerm: null,
+
+  async next() {
+    const term = pickTerm(CONFIG.curatedAestheticSearchTerms, this);
+    // Randomize the page rather than always page 1, for the same reason
+    // Met/Calm avoid always slicing the front of their result lists.
+    const page = 1 + Math.floor(Math.random() * 5);
+    const params = new URLSearchParams({
+      query: term,
+      per_page: String(CONFIG.batchSize),
+      page: String(page),
+      orientation: "landscape",
+    });
+    const res = await fetch(`${this.endpoint}?${params}`, {
+      headers: { Authorization: CONFIG.pexelsApiKey },
+    });
+    if (!res.ok) throw new Error(`Pexels search failed: ${res.status}`);
+    const data = await res.json();
+    const photos = data?.photos || [];
+    if (!photos.length) throw new Error("Pexels returned no photos");
+    const photo = photos[Math.floor(Math.random() * photos.length)];
+
+    return {
+      url: photo.src.large2x || photo.src.large,
+      title: photo.alt || "Untitled",
+      credit: photo.photographer || "Pexels",
+      creditUrl: photo.photographer_url,
+      sourceKey: "pexels",
+      sourceUrl: this.homeUrl,
     };
   },
 };
 
 let curatedAestheticMode = false;
+let picsumOnlyMode = false;
+
+function pickCuratedSource() {
+  if (CONFIG.pexelsApiKey && Math.random() < 0.5) return Pexels;
+  return Unsplash;
+}
 
 function pickSource() {
-  if (curatedAestheticMode) return Unsplash;
+  if (picsumOnlyMode) return Picsum;
+  if (curatedAestheticMode) return pickCuratedSource();
   if (CONFIG.bollywoodPosters.length > 0 && Math.random() < CONFIG.posterFrequency) {
     return Posters;
   }
@@ -533,14 +590,33 @@ let timer = null;
 let driftToggle = false;
 let lastPhoto = null;
 
-const SOURCE_I18N_KEYS = { met: "sourceMet", commons: "sourceCommons", picsum: "sourcePicsum", unsplash: "sourceUnsplash" };
+const SOURCE_I18N_KEYS = { met: "sourceMet", commons: "sourceCommons", picsum: "sourcePicsum", unsplash: "sourceUnsplash", pexels: "sourcePexels" };
+
+// Pexels requires a visible link back to the platform and the
+// photographer's profile; Unsplash strongly encourages the same. Renders
+// a real <a> (not innerHTML string interpolation, since text/URLs come
+// from third-party API responses) when a link is available, plain text
+// otherwise — every other source has no link to show.
+function renderLinkable(el, text, url) {
+  el.textContent = "";
+  if (!url) {
+    el.textContent = text;
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.textContent = text;
+  el.appendChild(a);
+}
 
 function renderPlaque() {
   if (!lastPhoto) return;
   plateNo.textContent = t("plateNo", String(plateCount).padStart(3, "0"));
-  plateSource.textContent = t(SOURCE_I18N_KEYS[lastPhoto.sourceKey]);
+  renderLinkable(plateSource, t(SOURCE_I18N_KEYS[lastPhoto.sourceKey]), lastPhoto.sourceUrl);
   plateTitle.textContent = lastPhoto.titleKey ? t(lastPhoto.titleKey) : lastPhoto.title;
-  plateCredit.textContent = lastPhoto.creditKey ? t(lastPhoto.creditKey) : lastPhoto.credit;
+  renderLinkable(plateCredit, lastPhoto.creditKey ? t(lastPhoto.creditKey) : lastPhoto.credit, lastPhoto.creditUrl);
 
   // A couplet is a quiet aside, not a claim about the artwork — decided
   // once per photo (see showNext) so it doesn't change on a language
@@ -834,6 +910,7 @@ const I18N = {
     sourceCommons: "Wikimedia Commons",
     sourcePicsum: "Lorem Picsum (offline fallback)",
     sourceUnsplash: "Unsplash",
+    sourcePexels: "Pexels",
     untitled: "Untitled",
     loremPicsum: "Lorem Picsum",
     prevStation: "Previous FM station",
@@ -845,7 +922,9 @@ const I18N = {
     resumeWall: "Resume wall",
     settingsAria: "Settings",
     curatedAestheticLabel: "Curated aesthetic mode",
-    curatedAestheticHint: "A vintage/lo-fi photo wall (Unsplash) instead of the art collection — real photographer credit on every plate.",
+    curatedAestheticHint: "A vintage/lo-fi photo wall (Unsplash + Pexels) instead of the art collection — real photographer credit on every plate.",
+    picsumModeLabel: "Lorem Picsum mode",
+    picsumModeHint: "Just the placeholder-photo fallback, on purpose — no search, no credits, pure random.",
   },
   hi: {
     markText: "शटर और साउंड",
@@ -864,6 +943,7 @@ const I18N = {
     sourceCommons: "विकिमीडिया कॉमन्स",
     sourcePicsum: "लोरम पिक्सम (ऑफ़लाइन फ़ॉलबैक)",
     sourceUnsplash: "Unsplash",
+    sourcePexels: "Pexels",
     untitled: "शीर्षकहीन",
     loremPicsum: "लोरम पिक्सम",
     prevStation: "पिछला एफ.एम. स्टेशन",
@@ -875,7 +955,9 @@ const I18N = {
     resumeWall: "दीवार फिर से चलाएँ",
     settingsAria: "सेटिंग्स",
     curatedAestheticLabel: "क्यूरेटेड एस्थेटिक मोड",
-    curatedAestheticHint: "कला संग्रह की जगह एक विंटेज/लो-फ़ाई फ़ोटो दीवार (Unsplash) — हर पट्टिका पर असली फ़ोटोग्राफ़र का श्रेय।",
+    curatedAestheticHint: "कला संग्रह की जगह एक विंटेज/लो-फ़ाई फ़ोटो दीवार (Unsplash + Pexels) — हर पट्टिका पर असली फ़ोटोग्राफ़र का श्रेय।",
+    picsumModeLabel: "लोरम पिक्सम मोड",
+    picsumModeHint: "सिर्फ़ प्लेसहोल्डर-फ़ोटो फ़ॉलबैक, जानबूझकर — कोई खोज नहीं, कोई श्रेय नहीं, बस रैंडम।",
   },
 };
 
@@ -914,6 +996,8 @@ function applyLanguage(lang) {
   settingsToggle.setAttribute("aria-label", t("settingsAria"));
   curatedAestheticLabel.textContent = t("curatedAestheticLabel");
   curatedAestheticHint.textContent = t("curatedAestheticHint");
+  picsumModeLabel.textContent = t("picsumModeLabel");
+  picsumModeHint.textContent = t("picsumModeHint");
 
   if (fmIndex === -1) fmNowPlaying.textContent = t("pickStation");
   if (plateCount === 0) {
@@ -931,7 +1015,9 @@ langToggle.addEventListener("click", () => {
 });
 
 /* --------------------------------------------------------------------------
-   Settings panel — currently just the curated-aesthetic mode toggle
+   Settings panel — curated-aesthetic mode and Lorem Picsum mode. The two
+   are mutually exclusive (both replace the whole wall), so turning one on
+   turns the other off.
    -------------------------------------------------------------------------- */
 
 const settingsToggle = document.getElementById("settingsToggle");
@@ -939,8 +1025,12 @@ const settingsPanel = document.getElementById("settingsPanel");
 const curatedAestheticLabel = document.getElementById("curatedAestheticLabel");
 const curatedAestheticHint = document.getElementById("curatedAestheticHint");
 const curatedAestheticToggle = document.getElementById("curatedAestheticToggle");
+const picsumModeLabel = document.getElementById("picsumModeLabel");
+const picsumModeHint = document.getElementById("picsumModeHint");
+const picsumModeToggle = document.getElementById("picsumModeToggle");
 
 const CURATED_STORAGE_KEY = "shutterSound.curatedAesthetic";
+const PICSUM_STORAGE_KEY = "shutterSound.picsumOnly";
 
 settingsToggle.addEventListener("click", () => {
   const isOpen = settingsToggle.getAttribute("aria-expanded") === "true";
@@ -952,14 +1042,36 @@ settingsToggle.addEventListener("click", () => {
 curatedAestheticToggle.addEventListener("change", () => {
   curatedAestheticMode = curatedAestheticToggle.checked;
   localStorage.setItem(CURATED_STORAGE_KEY, String(curatedAestheticMode));
+  if (curatedAestheticMode && picsumOnlyMode) {
+    picsumOnlyMode = false;
+    picsumModeToggle.checked = false;
+    localStorage.setItem(PICSUM_STORAGE_KEY, "false");
+  }
   goNext();
 });
 
-if (!CONFIG.unsplashAccessKey) {
-  settingsToggle.hidden = true;
+picsumModeToggle.addEventListener("change", () => {
+  picsumOnlyMode = picsumModeToggle.checked;
+  localStorage.setItem(PICSUM_STORAGE_KEY, String(picsumOnlyMode));
+  if (picsumOnlyMode && curatedAestheticMode) {
+    curatedAestheticMode = false;
+    curatedAestheticToggle.checked = false;
+    localStorage.setItem(CURATED_STORAGE_KEY, "false");
+  }
+  goNext();
+});
+
+if (!CONFIG.unsplashAccessKey && !CONFIG.pexelsApiKey) {
+  curatedAestheticToggle.closest(".settingsPanel__row").hidden = true;
+  curatedAestheticHint.hidden = true;
 } else if (localStorage.getItem(CURATED_STORAGE_KEY) === "true") {
   curatedAestheticMode = true;
   curatedAestheticToggle.checked = true;
+}
+
+if (localStorage.getItem(PICSUM_STORAGE_KEY) === "true") {
+  picsumOnlyMode = true;
+  picsumModeToggle.checked = true;
 }
 
 /* --------------------------------------------------------------------------
