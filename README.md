@@ -31,7 +31,9 @@ Everything you'd want to change lives at the top of `js/app.js`, in the
 | `rotationSeconds` | How long each photograph stays up before the next one fades in. |
 | `metSearchTerms` | List of search terms hitting the Met's Asian Art department — each queue refill picks one at random. Defaults to Indian painting styles (Mughal, Rajput, Pahari, Company, Deccani, Kalighat, miniature). Only CC0 objects with images are shown. |
 | `metDepartmentId` | The Met department to search within. Defaults to `6` (Asian Art). See the [departments endpoint](https://collectionapi.metmuseum.org/public/collection/v1/departments) for others. |
-| `calmSearchTerms` | Search terms hitting Wikimedia Commons' full-text file search (not the Met) — calm/serene themes and named painters (Ravi Varma, Rembrandt, Vermeer, Botticelli, Renoir, Bouguereau, Van Gogh, Da Vinci, etc.) broader than just Indian art. Each queue refill picks one at random. Only public-domain / CC0 / CC-BY(-SA) *image* results are shown — book-scan PDFs, TIFFs, and videos are filtered out even if the title matches. |
+| `calmSearchTerms` | Search terms hitting Wikimedia Commons' full-text file search (not the Met) — calm/serene themes, nature/scenery, Indian folk styles (Madhubani, Warli, Pattachitra, Gond), and named painters (Ravi Varma, Rembrandt, Vermeer, Botticelli, Renoir, Bouguereau, Van Gogh, Da Vinci, etc.). Each queue refill picks one at random (never the same term as the previous refill). Only public-domain / CC0 / CC-BY(-SA) *image* results are shown — book-scan PDFs, TIFFs, and videos are filtered out even if the title matches. |
+| `coupletFrequency` | Fraction (0–1) of wall turns whose plaque also shows a couplet below the credit line. |
+| `couplets` | Hand-picked `{ text, author }` Urdu/Hindi couplets — all from poets dead 100+ years (Ghalib, Mir, Iqbal, Zafar, Amir Khusrau, Daag Dehlvi, Momin Khan Momin), each chosen for confidence in accurate quoting over breadth. Deliberately not scraped or generated — misquoting these would be worse than a shorter list. |
 | `bollywoodPosters` | Hand-curated, individually license-verified classic Hindi film posters (`{ title, credit, url }`), all pre-1951 and confirmed "Public domain" on Commons. There's no reliable bulk source for these — Commons has no umbrella poster category. |
 | `posterFrequency` | Fraction (0–1) of wall turns that show a Bollywood poster instead of art. Kept low since there are only a handful of posters. |
 | `metFrequency` | Of the non-poster turns, the fraction that pull from the Met (Indian art) vs. Commons (calm/serene, broader). |
@@ -54,6 +56,10 @@ retheme it.
   those are real external data, not our own chrome.
 - The small pause button on the plaque (or **Space**) pauses/resumes the
   wall rotation.
+- Some turns, the plaque also shows a couplet below the artwork credit —
+  a quiet aside, not a claim about the artwork itself. Stays fixed
+  regardless of the language toggle, since it's quoting original-language
+  poetry rather than translating UI chrome.
 - **← / →** — jump to the next photograph (keyboard only)
 - The pill in the top right opens the sound panel — **Playlist** (Spotify) or
   **FM** (Indian radio), picked via tabs. The Spotify embed loads on first
@@ -83,6 +89,11 @@ It's a static site — any of these work with zero configuration:
   Only objects flagged `isPublicDomain` (CC0) are shown. Repeated search
   terms pull a random window of the results rather than always the same
   top-relevance slice, so re-hitting a term doesn't just replay the same set.
+- A session-wide "already shown" set (capped at 400, then cleared) backs
+  every source — even with random result windows and many search terms,
+  the same term can still get re-picked within a session and hand back a
+  mostly-overlapping batch. Anything already displayed this session is
+  skipped in favor of the next candidate.
 - Calm/serene art comes from a Wikimedia Commons full-text file search
   (public, no key). Results are filtered to a clearly free license
   (public domain / CC0 / CC-BY / CC-BY-SA) and sanity-checked for garbled

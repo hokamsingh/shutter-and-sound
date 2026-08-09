@@ -393,6 +393,20 @@ button {
   color: var(--bone-dim);
 }
 
+.plaque__couplet {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border);
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--brass-bright);
+  white-space: pre-line;
+}
+
+.plaque__couplet[hidden] { display: none; }
+
 /* --------------------------------------------------------------------------
    Controls
    -------------------------------------------------------------------------- */
