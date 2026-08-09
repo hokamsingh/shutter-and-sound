@@ -16,7 +16,7 @@
   --glass-border: rgba(209, 147, 44, 0.38);
   --radius: 3px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --rotation-seconds: 16; /* keep in sync with CONFIG.rotationSeconds in js/app.js */
+  --rotation-seconds: 10; /* keep in sync with CONFIG.rotationSeconds in js/app.js */
 }
 
 * { box-sizing: border-box; }
@@ -434,7 +434,15 @@ button {
    -------------------------------------------------------------------------- */
 
 @media (max-width: 560px) {
-  .mark { top: 18px; left: 18px; }
+  .mark {
+    top: 18px;
+    left: 18px;
+    max-width: calc(100vw - 175px);
+    flex-wrap: wrap;
+    row-gap: 4px;
+    border-radius: 14px;
+    padding: 8px 14px;
+  }
   .soundToggle { top: 16px; right: 18px; }
   .soundPanel { top: 62px; right: 18px; }
   .plaque { left: 18px; right: 18px; bottom: 78px; max-width: none; }
