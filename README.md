@@ -32,7 +32,7 @@ Everything you'd want to change lives at the top of `js/app.js`, in the
 | `metDepartmentId` | The Met department to search within. Defaults to `6` (Asian Art). See the [departments endpoint](https://collectionapi.metmuseum.org/public/collection/v1/departments) for others. |
 | `batchSize` | How many candidate objects to fetch per search query before reshuffling. |
 | `spotifyPlaylistId` | The ID from a Spotify playlist share link: `open.spotify.com/playlist/`**`<this part>`**`?si=...`. Swap in your own playlist any time. |
-| `weatherFallback` | `{ lat, lon, label }` used for the header's weather readout when the visitor declines the geolocation prompt. |
+| `weatherFallback` | `{ lat, lon, label: { en, hi } }` used for the header's weather readout when the visitor declines the geolocation prompt. |
 | `fmStations` | List of `{ name, uuid }` FM stations, identified by their [Radio Browser](https://www.radio-browser.info/) station UUID. Stream URLs are resolved fresh at play time, not hardcoded. |
 
 Colors, type, and layout live in `css/style.css` as CSS custom properties at
@@ -41,6 +41,10 @@ retheme it.
 
 ## Controls
 
+- The header clock shows day + 12-hour IST time (e.g. "Sun 08:42:02 PM IST").
+  The **हिं / EN** pill next to it switches the whole UI (labels, weather,
+  clock weekday) between English and Hindi — artwork titles/credits stay as
+  the Met provides them either way.
 - **← / →** — jump to the next photograph (keyboard only)
 - **Space** — pause/resume the wall rotation (keyboard only)
 - The pill in the top right opens the sound panel — **Playlist** (Spotify) or

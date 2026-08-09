@@ -152,6 +152,21 @@ button {
   letter-spacing: 0.04em;
 }
 
+.langToggle {
+  padding: 3px 9px;
+  margin-left: 2px;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--bone-dim);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.langToggle:hover { border-color: var(--brass-bright); color: var(--brass-bright); }
+
 @media (max-width: 720px) {
   .mark__weather { display: none; }
 }

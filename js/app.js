@@ -34,7 +34,7 @@ const CONFIG = {
 
   // Used for the weather readout when the visitor declines the geolocation
   // prompt (or their browser lacks it).
-  weatherFallback: { lat: 28.6139, lon: 77.2090, label: "New Delhi" },
+  weatherFallback: { lat: 28.6139, lon: 77.2090, label: { en: "New Delhi", hi: "नई दिल्ली" } },
 
   // FM stations, identified by their Radio Browser (radio-browser.info)
   // station UUID. The live stream URL is resolved at play time via their
@@ -261,7 +261,7 @@ soundToggle.addEventListener("click", () => {
 
   soundToggle.setAttribute("aria-expanded", String(next));
   soundPanel.hidden = !next;
-  soundLabel.textContent = next ? "Hide music" : "Play music";
+  soundLabel.textContent = t(next ? "hideMusic" : "playMusic");
 
   if (next && !soundLoaded && tabPlaylist.classList.contains("is-active")) {
     loadSpotify();
@@ -338,7 +338,7 @@ async function resolveStationUrl(uuid) {
 
 async function playStation(index, attempt = 0) {
   if (attempt >= CONFIG.fmStations.length) {
-    fmNowPlaying.textContent = "No stations available right now";
+    fmNowPlaying.textContent = t("noStations");
     setPlayingUI(false);
     return;
   }
@@ -346,7 +346,7 @@ async function playStation(index, attempt = 0) {
   const station = CONFIG.fmStations[index];
   fmIndex = index;
   renderStationButtons();
-  fmNowPlaying.textContent = `Tuning ${station.name}…`;
+  fmNowPlaying.textContent = t("tuning", station.name);
   setPlayingUI(false);
 
   try {
@@ -393,35 +393,121 @@ playPauseBtn.addEventListener("click", () => {
 });
 
 /* --------------------------------------------------------------------------
+   i18n — English / Hindi UI strings. Artwork titles/credits come straight
+   from the Met and aren't translated; this only covers our own chrome.
+   -------------------------------------------------------------------------- */
+
+const I18N = {
+  en: {
+    markText: "Shutter & Sound",
+    playMusic: "Play music",
+    hideMusic: "Hide music",
+    tabPlaylist: "Playlist",
+    tabFM: "FM",
+    pickStation: "Pick a station",
+    tuning: (name) => `Tuning ${name}…`,
+    noStations: "No stations available right now",
+    openingGallery: "Opening the gallery…",
+    langToggleLabel: "Switch to Hindi",
+    langToggleText: "हिं",
+  },
+  hi: {
+    markText: "शटर और साउंड",
+    playMusic: "संगीत चलाएँ",
+    hideMusic: "संगीत छुपाएँ",
+    tabPlaylist: "प्लेलिस्ट",
+    tabFM: "एफ.एम.",
+    pickStation: "स्टेशन चुनें",
+    tuning: (name) => `${name} ट्यून हो रहा है…`,
+    noStations: "अभी कोई स्टेशन उपलब्ध नहीं है",
+    openingGallery: "गैलरी खुल रही है…",
+    langToggleLabel: "Switch to English",
+    langToggleText: "EN",
+  },
+};
+
+let currentLang = "en";
+
+function t(key, ...args) {
+  const entry = I18N[currentLang][key];
+  return typeof entry === "function" ? entry(...args) : entry;
+}
+
+const markTextEl = document.getElementById("markText");
+const langToggle = document.getElementById("langToggle");
+
+function applyLanguage(lang) {
+  currentLang = lang;
+
+  markTextEl.textContent = t("markText");
+  langToggle.textContent = t("langToggleText");
+  langToggle.setAttribute("aria-label", t("langToggleLabel"));
+
+  const soundOpen = soundToggle.getAttribute("aria-expanded") === "true";
+  soundLabel.textContent = t(soundOpen ? "hideMusic" : "playMusic");
+  tabPlaylist.textContent = t("tabPlaylist");
+  tabFM.textContent = t("tabFM");
+
+  if (fmIndex === -1) fmNowPlaying.textContent = t("pickStation");
+  if (plateCount === 0) plateTitle.textContent = t("openingGallery");
+
+  updateClock();
+  renderWeather();
+}
+
+langToggle.addEventListener("click", () => {
+  applyLanguage(currentLang === "en" ? "hi" : "en");
+});
+
+/* --------------------------------------------------------------------------
    IST clock + local weather — sits next to the mark, top left
    -------------------------------------------------------------------------- */
 
 const istClock = document.getElementById("istClock");
 const localWeather = document.getElementById("localWeather");
 
-const istFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-});
+function buildClockFormatter(lang) {
+  return new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {
+    timeZone: "Asia/Kolkata",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+    numberingSystem: "latn",
+  });
+}
 
 function updateClock() {
-  istClock.textContent = `${istFormatter.format(new Date())} IST`;
+  const formatter = buildClockFormatter(currentLang);
+  istClock.textContent = `${formatter.format(new Date())} IST`;
 }
-updateClock();
 setInterval(updateClock, 1000);
 
 const WEATHER_DESCRIPTIONS = {
-  0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
-  45: "Fog", 48: "Fog",
-  51: "Drizzle", 53: "Drizzle", 55: "Drizzle",
-  61: "Rain", 63: "Rain", 65: "Heavy rain",
-  71: "Snow", 73: "Snow", 75: "Heavy snow",
-  80: "Showers", 81: "Showers", 82: "Violent showers",
-  95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm",
+  en: {
+    0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
+    45: "Fog", 48: "Fog",
+    51: "Drizzle", 53: "Drizzle", 55: "Drizzle",
+    61: "Rain", 63: "Rain", 65: "Heavy rain",
+    71: "Snow", 73: "Snow", 75: "Heavy snow",
+    80: "Showers", 81: "Showers", 82: "Violent showers",
+    95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm",
+  },
+  hi: {
+    0: "साफ़", 1: "ज़्यादातर साफ़", 2: "आंशिक बादल", 3: "बादल छाए",
+    45: "कोहरा", 48: "कोहरा",
+    51: "बूंदाबांदी", 53: "बूंदाबांदी", 55: "बूंदाबांदी",
+    61: "बारिश", 63: "बारिश", 65: "भारी बारिश",
+    71: "बर्फ़बारी", 73: "बर्फ़बारी", 75: "भारी बर्फ़बारी",
+    80: "बौछारें", 81: "बौछारें", 82: "तेज़ बौछारें",
+    95: "आंधी-तूफ़ान", 96: "आंधी-तूफ़ान", 99: "आंधी-तूफ़ान",
+  },
 };
+
+// Raw values from the last successful fetch, re-rendered in the active
+// language without a network round trip when the visitor switches language.
+let lastWeather = null; // { temp, code, label? }
 
 async function fetchWeather(lat, lon) {
   const params = new URLSearchParams({
@@ -434,14 +520,21 @@ async function fetchWeather(lat, lon) {
   const data = await res.json();
   const current = data?.current_weather;
   if (!current) throw new Error("No current_weather in response");
-  const desc = WEATHER_DESCRIPTIONS[current.weathercode] || "—";
-  return `${Math.round(current.temperature)}°C · ${desc}`;
+  return { temp: Math.round(current.temperature), code: current.weathercode };
+}
+
+function renderWeather() {
+  if (!lastWeather) return;
+  const desc = WEATHER_DESCRIPTIONS[currentLang][lastWeather.code] || "—";
+  const text = `${lastWeather.temp}°C · ${desc}`;
+  const label = lastWeather.label ? lastWeather.label[currentLang] : null;
+  localWeather.textContent = label ? `${text} (${label})` : text;
 }
 
 function showFallbackWeather() {
   const { lat, lon, label } = CONFIG.weatherFallback;
   fetchWeather(lat, lon)
-    .then((text) => { localWeather.textContent = `${text} (${label})`; })
+    .then((weather) => { lastWeather = { ...weather, label }; renderWeather(); })
     .catch(() => { localWeather.textContent = ""; });
 }
 
@@ -453,7 +546,7 @@ function showLocalWeather() {
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       fetchWeather(pos.coords.latitude, pos.coords.longitude)
-        .then((text) => { localWeather.textContent = text; })
+        .then((weather) => { lastWeather = weather; renderWeather(); })
         .catch(showFallbackWeather);
     },
     showFallbackWeather,
@@ -461,3 +554,5 @@ function showLocalWeather() {
   );
 }
 showLocalWeather();
+
+applyLanguage("en");
