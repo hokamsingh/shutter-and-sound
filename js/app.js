@@ -168,6 +168,27 @@ const CONFIG = {
       url: "https://upload.wikimedia.org/wikipedia/commons/4/47/Jogan_film_poster.jpg",
     },
   ],
+
+  // "Curated aesthetic" mode (settings panel toggle) — swaps the whole
+  // wall to Unsplash photography instead of the Met/Commons/poster
+  // rotation. Uses the free tier's public Access Key, which is meant to
+  // be used client-side for demo apps like this one — unlike a secret
+  // key, it's fine to ship in front-end code. Get your own free key at
+  // unsplash.com/developers (demo tier: 50 requests/hour, no approval
+  // wait). Leave empty to disable the toggle entirely.
+  unsplashAccessKey: "vXiwIZS0fWGaq7BnsLU5wljtsjbzikMW2J0md7lnRY4",
+  curatedAestheticSearchTerms: [
+    "vinyl record",
+    "cassette tape",
+    "vintage radio",
+    "record player",
+    "polaroid camera",
+    "film camera",
+    "vintage car",
+    "vintage typewriter",
+    "vintage suitcase",
+    "old book library",
+  ],
 };
 
 /* --------------------------------------------------------------------------
@@ -396,7 +417,47 @@ const Picsum = {
   },
 };
 
+/* --------------------------------------------------------------------------
+   Wallpaper source: Unsplash — only used in "curated aesthetic" mode
+   (settings panel toggle), instead of the usual Met/Commons/poster mix.
+   -------------------------------------------------------------------------- */
+
+const Unsplash = {
+  endpoint: "https://api.unsplash.com/photos/random",
+  lastTerm: null,
+
+  async next() {
+    const term = pickTerm(CONFIG.curatedAestheticSearchTerms, this);
+    const params = new URLSearchParams({
+      query: term,
+      orientation: "landscape",
+      content_filter: "high",
+      client_id: CONFIG.unsplashAccessKey,
+    });
+    const res = await fetch(`${this.endpoint}?${params}`);
+    if (!res.ok) throw new Error(`Unsplash search failed: ${res.status}`);
+    const data = await res.json();
+    if (!data?.urls?.regular) throw new Error("Unsplash returned no photo");
+
+    // Required by Unsplash's API guidelines whenever a photo is actually
+    // shown to a user — fire-and-forget, doesn't block the photo loading.
+    if (data.links?.download_location) {
+      fetch(`${data.links.download_location}&client_id=${CONFIG.unsplashAccessKey}`).catch(() => {});
+    }
+
+    return {
+      url: data.urls.regular,
+      title: data.description || data.alt_description || "Untitled",
+      credit: data.user?.name || "Unsplash",
+      sourceKey: "unsplash",
+    };
+  },
+};
+
+let curatedAestheticMode = false;
+
 function pickSource() {
+  if (curatedAestheticMode) return Unsplash;
   if (CONFIG.bollywoodPosters.length > 0 && Math.random() < CONFIG.posterFrequency) {
     return Posters;
   }
@@ -472,7 +533,7 @@ let timer = null;
 let driftToggle = false;
 let lastPhoto = null;
 
-const SOURCE_I18N_KEYS = { met: "sourceMet", commons: "sourceCommons", picsum: "sourcePicsum" };
+const SOURCE_I18N_KEYS = { met: "sourceMet", commons: "sourceCommons", picsum: "sourcePicsum", unsplash: "sourceUnsplash" };
 
 function renderPlaque() {
   if (!lastPhoto) return;
@@ -772,6 +833,7 @@ const I18N = {
     sourceMet: "The Metropolitan Museum of Art",
     sourceCommons: "Wikimedia Commons",
     sourcePicsum: "Lorem Picsum (offline fallback)",
+    sourceUnsplash: "Unsplash",
     untitled: "Untitled",
     loremPicsum: "Lorem Picsum",
     prevStation: "Previous FM station",
@@ -781,6 +843,9 @@ const I18N = {
     musicControlsAria: "Music controls",
     pauseWall: "Pause wall",
     resumeWall: "Resume wall",
+    settingsAria: "Settings",
+    curatedAestheticLabel: "Curated aesthetic mode",
+    curatedAestheticHint: "A vintage/lo-fi photo wall (Unsplash) instead of the art collection — real photographer credit on every plate.",
   },
   hi: {
     markText: "शटर और साउंड",
@@ -798,6 +863,7 @@ const I18N = {
     sourceMet: "मेट्रोपॉलिटन कला संग्रहालय",
     sourceCommons: "विकिमीडिया कॉमन्स",
     sourcePicsum: "लोरम पिक्सम (ऑफ़लाइन फ़ॉलबैक)",
+    sourceUnsplash: "Unsplash",
     untitled: "शीर्षकहीन",
     loremPicsum: "लोरम पिक्सम",
     prevStation: "पिछला एफ.एम. स्टेशन",
@@ -807,6 +873,9 @@ const I18N = {
     musicControlsAria: "संगीत नियंत्रण",
     pauseWall: "दीवार रोकें",
     resumeWall: "दीवार फिर से चलाएँ",
+    settingsAria: "सेटिंग्स",
+    curatedAestheticLabel: "क्यूरेटेड एस्थेटिक मोड",
+    curatedAestheticHint: "कला संग्रह की जगह एक विंटेज/लो-फ़ाई फ़ोटो दीवार (Unsplash) — हर पट्टिका पर असली फ़ोटोग्राफ़र का श्रेय।",
   },
 };
 
@@ -842,6 +911,10 @@ function applyLanguage(lang) {
   renderStationButtons();
   wallPauseBtn.setAttribute("aria-label", t(paused ? "resumeWall" : "pauseWall"));
 
+  settingsToggle.setAttribute("aria-label", t("settingsAria"));
+  curatedAestheticLabel.textContent = t("curatedAestheticLabel");
+  curatedAestheticHint.textContent = t("curatedAestheticHint");
+
   if (fmIndex === -1) fmNowPlaying.textContent = t("pickStation");
   if (plateCount === 0) {
     plateTitle.textContent = t("openingGallery");
@@ -856,6 +929,38 @@ function applyLanguage(lang) {
 langToggle.addEventListener("click", () => {
   applyLanguage(currentLang === "en" ? "hi" : "en");
 });
+
+/* --------------------------------------------------------------------------
+   Settings panel — currently just the curated-aesthetic mode toggle
+   -------------------------------------------------------------------------- */
+
+const settingsToggle = document.getElementById("settingsToggle");
+const settingsPanel = document.getElementById("settingsPanel");
+const curatedAestheticLabel = document.getElementById("curatedAestheticLabel");
+const curatedAestheticHint = document.getElementById("curatedAestheticHint");
+const curatedAestheticToggle = document.getElementById("curatedAestheticToggle");
+
+const CURATED_STORAGE_KEY = "shutterSound.curatedAesthetic";
+
+settingsToggle.addEventListener("click", () => {
+  const isOpen = settingsToggle.getAttribute("aria-expanded") === "true";
+  const next = !isOpen;
+  settingsToggle.setAttribute("aria-expanded", String(next));
+  settingsPanel.hidden = !next;
+});
+
+curatedAestheticToggle.addEventListener("change", () => {
+  curatedAestheticMode = curatedAestheticToggle.checked;
+  localStorage.setItem(CURATED_STORAGE_KEY, String(curatedAestheticMode));
+  goNext();
+});
+
+if (!CONFIG.unsplashAccessKey) {
+  settingsToggle.hidden = true;
+} else if (localStorage.getItem(CURATED_STORAGE_KEY) === "true") {
+  curatedAestheticMode = true;
+  curatedAestheticToggle.checked = true;
+}
 
 /* --------------------------------------------------------------------------
    IST clock + local weather — sits next to the mark, top left

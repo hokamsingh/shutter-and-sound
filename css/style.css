@@ -168,6 +168,93 @@ button {
 
 .langToggle:hover { border-color: var(--brass-bright); color: var(--brass-bright); }
 
+.settingsToggle {
+  padding: 3px 8px;
+  margin-left: 2px;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--bone-dim);
+  font-size: 12px;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.settingsToggle:hover,
+.settingsToggle[aria-expanded="true"] {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+.settingsPanel {
+  position: fixed;
+  top: 78px;
+  left: 32px;
+  z-index: 5;
+  width: min(280px, calc(100vw - 64px));
+  padding: 14px 16px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+  animation: dropIn 0.25s var(--ease);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.settingsPanel[hidden] { display: none; }
+
+.settingsPanel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--bone);
+  cursor: pointer;
+}
+
+.settingsPanel__switch {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 19px;
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.settingsPanel__switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--bone-dim);
+  transition: transform 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.settingsPanel__switch:checked {
+  background: rgba(209, 147, 44, 0.35);
+  border-color: var(--brass-bright);
+}
+
+.settingsPanel__switch:checked::before {
+  transform: translateX(15px);
+  background: var(--brass-bright);
+}
+
+.settingsPanel__hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--bone-dim);
+}
+
 @media (max-width: 720px) {
   .mark__weather { display: none; }
 }

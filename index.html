@@ -32,7 +32,18 @@
     <span class="mark__dot" aria-hidden="true">&middot;</span>
     <span class="mark__weather" id="localWeather">Locating&hellip;</span>
     <button class="langToggle" id="langToggle" type="button" aria-label="Switch to Hindi">हिं</button>
+    <button class="settingsToggle" id="settingsToggle" type="button" aria-expanded="false" aria-controls="settingsPanel" aria-label="Settings">&#9881;</button>
   </header>
+
+  <div class="settingsPanel" id="settingsPanel" hidden>
+    <label class="settingsPanel__row">
+      <span id="curatedAestheticLabel">Curated aesthetic mode</span>
+      <input type="checkbox" id="curatedAestheticToggle" class="settingsPanel__switch" />
+    </label>
+    <p class="settingsPanel__hint" id="curatedAestheticHint">
+      A vintage/lo-fi photo wall (Unsplash) instead of the art collection &mdash; real photographer credit on every plate.
+    </p>
+  </div>
 
   <button class="soundToggle" id="soundToggle" type="button" aria-expanded="false" aria-controls="soundPanel">
     <span class="soundToggle__dot" id="soundDot" aria-hidden="true"></span>
