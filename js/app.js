@@ -11,7 +11,7 @@
 
 const CONFIG = {
   // How long each photograph stays on screen, in seconds.
-  rotationSeconds: 16,
+  rotationSeconds: 10,
 
   // Search terms hitting the Met's Asian Art department (id 6). Each queue
   // refill picks one at random, so the wall cycles through all of them over
@@ -334,10 +334,24 @@ function stripTags(html) {
 function preload(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(url);
+    img.onload = () => resolve({ url, aspect: img.naturalWidth / img.naturalHeight });
     img.onerror = reject;
     img.src = url;
   });
+}
+
+// A portrait-oriented painting on a wide desktop screen (or vice versa) can
+// need `cover` to crop away more than half the image just to fill the
+// container — recognizable compositions turn into an unrecognizable
+// close-up. Below this visible-fraction threshold, letterbox it with
+// `contain` instead (the dark --ink background shows through as a matte)
+// rather than cropping it into nonsense.
+const MIN_VISIBLE_FRACTION = 0.62;
+
+function pickFit(imageAspect) {
+  const viewportAspect = window.innerWidth / window.innerHeight;
+  const visibleFraction = Math.min(imageAspect / viewportAspect, viewportAspect / imageAspect);
+  return visibleFraction < MIN_VISIBLE_FRACTION ? "contain" : "cover";
 }
 
 /* --------------------------------------------------------------------------
@@ -373,16 +387,20 @@ function renderPlaque() {
 
 async function showNext() {
   let photo;
+  let loaded;
   try {
     photo = await fetchNextPhoto();
-    await preload(photo.url);
+    loaded = await preload(photo.url);
   } catch {
     // Even the fallback failed (fully offline). Try again shortly.
     scheduleNext(4);
     return;
   }
 
-  idleFrame.style.backgroundImage = `url("${photo.url}")`;
+  const fit = pickFit(loaded.aspect);
+  idleFrame.style.backgroundImage = `url("${loaded.url}")`;
+  idleFrame.style.backgroundSize = fit;
+  idleFrame.style.backgroundPosition = fit === "contain" ? "center" : "center 22%";
   idleFrame.classList.toggle("drift-b", driftToggle);
   driftToggle = !driftToggle;
 
@@ -487,6 +505,9 @@ function setActiveTab(tab) {
   } else {
     spotifyFrame.src = "";
     soundLoaded = false;
+    // Opening the FM tab starts the default station right away, rather
+    // than sitting idle on "Pick a station" until a second click.
+    if (fmIndex === -1) playStation(0);
   }
 }
 
@@ -602,6 +623,19 @@ playPauseBtn.addEventListener("click", () => {
     fmAudio.pause();
     setPlayingUI(false);
   }
+});
+
+// Browsers block audio autoplay on page load without a user gesture — so
+// instead, the moment the visitor's first interaction of any kind lands
+// anywhere on the page, start the default FM station right then. That
+// still counts as "plays on visit" for practical purposes without
+// silently failing the way a real load-time autoplay would.
+function autoPlayFMOnFirstInteraction() {
+  if (fmIndex !== -1) return;
+  playStation(0);
+}
+["pointerdown", "keydown", "touchstart"].forEach((evt) => {
+  document.addEventListener(evt, autoPlayFMOnFirstInteraction, { once: true });
 });
 
 /* --------------------------------------------------------------------------

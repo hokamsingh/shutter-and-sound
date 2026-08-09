@@ -61,6 +61,10 @@ retheme it.
 - The bottom-right arrows/play button are music transport for FM: previous
   station, play/pause, next station. Switching to the FM tab stops Spotify
   (and vice versa) so only one plays at a time.
+- FM starts playing the default station automatically on the visitor's
+  first interaction anywhere on the page — browsers block real page-load
+  autoplay without a user gesture, so this is the closest equivalent to
+  "plays on visit" that actually works reliably.
 
 ## Host it
 
@@ -93,6 +97,12 @@ It's a static site — any of these work with zero configuration:
   hand-curated, individually-verified list instead.
 - The plaque always displays the real title and artist/culture credit
   pulled straight from the source's own record.
+- Each photograph's fit (`cover` vs `contain`) is picked at load time based
+  on its aspect ratio vs. the viewport's — a narrow portrait on a wide
+  desktop screen (or a wide landscape on a tall phone) would otherwise get
+  `cover`-cropped into an unrecognizable close-up. Below a visible-fraction
+  threshold it switches to `contain` (letterboxed against the dark `--ink`
+  background) so the full composition stays visible.
 - Music plays through Spotify's own official embedded player (an `<iframe>`
   pointed at `open.spotify.com/embed/...`) — this project doesn't host or
   stream any audio itself.
