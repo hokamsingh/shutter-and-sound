@@ -70,6 +70,7 @@
 
   <main class="plaque" id="plaque" aria-live="polite">
     <div class="plaque__pin" aria-hidden="true"></div>
+    <button class="plaque__pauseBtn" id="wallPauseBtn" type="button" aria-label="Pause wall">&#10073;&#10073;</button>
     <p class="plaque__eyebrow">
       <span id="plateNo">Plate No. 001</span>
       <span class="plaque__dot" aria-hidden="true">&middot;</span>
@@ -79,7 +80,7 @@
     <p class="plaque__credit" id="plateCredit"></p>
   </main>
 
-  <nav class="controls" aria-label="Music controls">
+  <nav class="controls" id="musicControls" aria-label="Music controls">
     <button id="prevBtn" type="button" aria-label="Previous FM station">&larr;</button>
     <button id="playPauseBtn" type="button" aria-label="Play FM radio">&#9654;</button>
     <button id="nextBtn" type="button" aria-label="Next FM station">&rarr;</button>

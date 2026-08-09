@@ -44,11 +44,11 @@ const CONFIG = {
   // streams are HLS (.m3u8) or plain http, which don't play reliably via a
   // plain <audio> tag on an https page.
   fmStations: [
-    { name: "Retro Bollywood", uuid: "12f9a2e7-c667-47c9-81de-96bbd79e6375" },
-    { name: "Retro Bollywood 90s", uuid: "6560f39b-7a31-4f77-abf1-8cb9528c51c0" },
-    { name: "Hits of Bollywood", uuid: "73a9ae9d-9d9b-4b94-a20c-63bb5e630352" },
-    { name: "New Hits of Bollywood", uuid: "1bbb4664-d187-49f1-b328-b2f3888fef36" },
-    { name: "Goldy Evergreen", uuid: "33fcdf94-5605-49bb-8e34-206f38c335dc" },
+    { name: "Retro Bollywood", nameHi: "रेट्रो बॉलीवुड", uuid: "12f9a2e7-c667-47c9-81de-96bbd79e6375" },
+    { name: "Retro Bollywood 90s", nameHi: "रेट्रो बॉलीवुड 90s", uuid: "6560f39b-7a31-4f77-abf1-8cb9528c51c0" },
+    { name: "Hits of Bollywood", nameHi: "बॉलीवुड के हिट्स", uuid: "73a9ae9d-9d9b-4b94-a20c-63bb5e630352" },
+    { name: "New Hits of Bollywood", nameHi: "बॉलीवुड के नए हिट्स", uuid: "1bbb4664-d187-49f1-b328-b2f3888fef36" },
+    { name: "Goldy Evergreen", nameHi: "गोल्डी एवरग्रीन", uuid: "33fcdf94-5605-49bb-8e34-206f38c335dc" },
   ],
 };
 
@@ -103,7 +103,7 @@ const Met = {
       url: data.primaryImage,
       title: data.title || "Untitled",
       credit: data.artistDisplayName || data.culture || "Unknown artist",
-      source: "The Metropolitan Museum of Art",
+      sourceKey: "met",
     };
   },
 };
@@ -113,9 +113,11 @@ const Picsum = {
     const seed = Math.floor(Math.random() * 100000);
     return {
       url: `https://picsum.photos/seed/${seed}/1920/1080`,
-      title: "Untitled",
-      credit: "Lorem Picsum",
-      source: "Lorem Picsum (offline fallback)",
+      // Unlike Met titles/credits (real external data, left untranslated),
+      // these are our own placeholder text — translate them via i18n keys.
+      titleKey: "untitled",
+      creditKey: "loremPicsum",
+      sourceKey: "picsum",
     };
   },
 };
@@ -172,6 +174,15 @@ let plateCount = 0;
 let paused = false;
 let timer = null;
 let driftToggle = false;
+let lastPhoto = null;
+
+function renderPlaque() {
+  if (!lastPhoto) return;
+  plateNo.textContent = t("plateNo", String(plateCount).padStart(3, "0"));
+  plateSource.textContent = t(lastPhoto.sourceKey === "met" ? "sourceMet" : "sourcePicsum");
+  plateTitle.textContent = lastPhoto.titleKey ? t(lastPhoto.titleKey) : lastPhoto.title;
+  plateCredit.textContent = lastPhoto.creditKey ? t(lastPhoto.creditKey) : lastPhoto.credit;
+}
 
 async function showNext() {
   let photo;
@@ -196,10 +207,8 @@ async function showNext() {
   [activeFrame, idleFrame] = [idleFrame, activeFrame];
 
   plateCount += 1;
-  plateNo.textContent = `Plate No. ${String(plateCount).padStart(3, "0")}`;
-  plateSource.textContent = photo.source;
-  plateTitle.textContent = photo.title || "Untitled";
-  plateCredit.textContent = photo.credit;
+  lastPhoto = photo;
+  renderPlaque();
 
   scheduleNext();
 }
@@ -216,14 +225,20 @@ function goNext() {
   showNext();
 }
 
+const wallPauseBtn = document.getElementById("wallPauseBtn");
+
 function togglePause() {
   paused = !paused;
+  wallPauseBtn.innerHTML = paused ? "&#9654;" : "&#10073;&#10073;";
+  wallPauseBtn.setAttribute("aria-label", t(paused ? "resumeWall" : "pauseWall"));
   if (!paused) scheduleNext();
   else clearTimeout(timer);
 }
 
-// The wall is keyboard-controlled only — the on-screen bottom-right buttons
-// are music transport (see the FM section below), not wall navigation.
+wallPauseBtn.addEventListener("click", togglePause);
+
+// ←/→ still jump to the next photograph; the bottom-right on-screen buttons
+// are music transport instead (see the FM section below).
 document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") goNext();
   if (e.key === " ") { e.preventDefault(); togglePause(); }
@@ -307,6 +322,10 @@ const nextBtn = document.getElementById("nextBtn");
 
 let fmIndex = -1;
 
+function stationName(station) {
+  return currentLang === "hi" ? station.nameHi : station.name;
+}
+
 CONFIG.fmStations.forEach((station, i) => {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -318,13 +337,19 @@ CONFIG.fmStations.forEach((station, i) => {
 
 function renderStationButtons() {
   [...fmStationsEl.children].forEach((btn, i) => {
+    btn.textContent = stationName(CONFIG.fmStations[i]);
     btn.classList.toggle("is-active", i === fmIndex);
   });
+  // "now playing" (not "tuning…") reflects the station name directly, so
+  // it needs a refresh too when the language — and thus the label — changes.
+  if (fmIndex >= 0 && !fmAudio.paused) {
+    fmNowPlaying.textContent = stationName(CONFIG.fmStations[fmIndex]);
+  }
 }
 
 function setPlayingUI(isPlaying) {
   playPauseBtn.innerHTML = isPlaying ? "&#10073;&#10073;" : "&#9654;";
-  playPauseBtn.setAttribute("aria-label", isPlaying ? "Pause FM radio" : "Play FM radio");
+  playPauseBtn.setAttribute("aria-label", t(isPlaying ? "pauseFM" : "playFM"));
   fmOnAir.classList.toggle("is-live", isPlaying);
 }
 
@@ -346,14 +371,14 @@ async function playStation(index, attempt = 0) {
   const station = CONFIG.fmStations[index];
   fmIndex = index;
   renderStationButtons();
-  fmNowPlaying.textContent = t("tuning", station.name);
+  fmNowPlaying.textContent = t("tuning", stationName(station));
   setPlayingUI(false);
 
   try {
     const url = await resolveStationUrl(station.uuid);
     fmAudio.src = url;
     await fmAudio.play();
-    fmNowPlaying.textContent = station.name;
+    fmNowPlaying.textContent = stationName(station);
     setPlayingUI(true);
   } catch (err) {
     console.warn(`FM station "${station.name}" failed, trying next:`, err.message);
@@ -410,6 +435,18 @@ const I18N = {
     openingGallery: "Opening the gallery…",
     langToggleLabel: "Switch to Hindi",
     langToggleText: "हिं",
+    plateNo: (n) => `Plate No. ${n}`,
+    sourceMet: "The Metropolitan Museum of Art",
+    sourcePicsum: "Lorem Picsum (offline fallback)",
+    untitled: "Untitled",
+    loremPicsum: "Lorem Picsum",
+    prevStation: "Previous FM station",
+    nextStation: "Next FM station",
+    playFM: "Play FM radio",
+    pauseFM: "Pause FM radio",
+    musicControlsAria: "Music controls",
+    pauseWall: "Pause wall",
+    resumeWall: "Resume wall",
   },
   hi: {
     markText: "शटर और साउंड",
@@ -423,6 +460,18 @@ const I18N = {
     openingGallery: "गैलरी खुल रही है…",
     langToggleLabel: "Switch to English",
     langToggleText: "EN",
+    plateNo: (n) => `पट्टिका सं. ${n}`,
+    sourceMet: "मेट्रोपॉलिटन कला संग्रहालय",
+    sourcePicsum: "लोरम पिक्सम (ऑफ़लाइन फ़ॉलबैक)",
+    untitled: "शीर्षकहीन",
+    loremPicsum: "लोरम पिक्सम",
+    prevStation: "पिछला एफ.एम. स्टेशन",
+    nextStation: "अगला एफ.एम. स्टेशन",
+    playFM: "एफ.एम. रेडियो चलाएँ",
+    pauseFM: "एफ.एम. रेडियो रोकें",
+    musicControlsAria: "संगीत नियंत्रण",
+    pauseWall: "दीवार रोकें",
+    resumeWall: "दीवार फिर से चलाएँ",
   },
 };
 
@@ -435,9 +484,12 @@ function t(key, ...args) {
 
 const markTextEl = document.getElementById("markText");
 const langToggle = document.getElementById("langToggle");
+const musicControls = document.getElementById("musicControls");
 
 function applyLanguage(lang) {
   currentLang = lang;
+  document.documentElement.lang = lang;
+  document.title = t("markText");
 
   markTextEl.textContent = t("markText");
   langToggle.textContent = t("langToggleText");
@@ -448,8 +500,19 @@ function applyLanguage(lang) {
   tabPlaylist.textContent = t("tabPlaylist");
   tabFM.textContent = t("tabFM");
 
+  musicControls.setAttribute("aria-label", t("musicControlsAria"));
+  prevBtn.setAttribute("aria-label", t("prevStation"));
+  nextBtn.setAttribute("aria-label", t("nextStation"));
+  setPlayingUI(!fmAudio.paused && fmIndex >= 0);
+  renderStationButtons();
+  wallPauseBtn.setAttribute("aria-label", t(paused ? "resumeWall" : "pauseWall"));
+
   if (fmIndex === -1) fmNowPlaying.textContent = t("pickStation");
-  if (plateCount === 0) plateTitle.textContent = t("openingGallery");
+  if (plateCount === 0) {
+    plateTitle.textContent = t("openingGallery");
+  } else {
+    renderPlaque();
+  }
 
   updateClock();
   renderWeather();
