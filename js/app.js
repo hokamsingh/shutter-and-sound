@@ -61,6 +61,16 @@ const CONFIG = {
     "Vincent van Gogh painting",
     "Leonardo da Vinci painting",
     "Claude Monet painting",
+    "autumn forest painting",
+    "mountain lake painting",
+    "sunset seascape painting",
+    "cherry blossom painting",
+    "waterfall painting",
+    "river landscape painting",
+    "Madhubani painting",
+    "Warli painting",
+    "Pattachitra painting",
+    "Gond painting",
   ],
 
   // Roughly how the wall splits between sources: 15% classic Bollywood
@@ -77,6 +87,33 @@ const CONFIG = {
   // Used for the weather readout when the visitor declines the geolocation
   // prompt (or their browser lacks it).
   weatherFallback: { lat: 28.6139, lon: 77.2090, label: { en: "New Delhi", hi: "नई दिल्ली" } },
+
+  // Fraction (0-1) of wall turns whose plaque also shows a couplet below
+  // the credit line — a quiet aside, not a claim about the artwork itself.
+  coupletFrequency: 0.3,
+
+  // All poets died 100+ years before this project (the most recent is
+  // Iqbal, 1938 — public domain everywhere, no copyright ambiguity). Each
+  // couplet is among its poet's most widely quoted lines, picked for
+  // confidence in accuracy over breadth — deliberately not scraped or
+  // generated, since misquoting these would be worse than a shorter list.
+  couplets: [
+    { text: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मेरे अरमान लेकिन फिर भी कम निकले", author: "मिर्ज़ा ग़ालिब" },
+    { text: "दिल-ए-नादाँ तुझे हुआ क्या है\nआख़िर इस दर्द की दवा क्या है", author: "मिर्ज़ा ग़ालिब" },
+    { text: "यह न थी हमारी क़िस्मत कि विसाल-ए-यार होता\nअगर और जीते रहते यही इंतज़ार होता", author: "मिर्ज़ा ग़ालिब" },
+    { text: "कोई उम्मीद बर नहीं आती\nकोई सूरत नज़र नहीं आती", author: "मिर्ज़ा ग़ालिब" },
+    { text: "रगों में दौड़ते फिरने के हम नहीं क़ाइल\nजब आँख ही से न टपका तो फिर लहू क्या है", author: "मिर्ज़ा ग़ालिब" },
+    { text: "पत्ता पत्ता बूटा बूटा हाल हमारा जाने है\nजाने न जाने गुल ही न जाने बाग़ तो सारा जाने है", author: "मीर तक़ी मीर" },
+    { text: "इब्तिदा-ए-इश्क़ है रोता है क्या\nआगे आगे देखिए होता है क्या", author: "मीर तक़ी मीर" },
+    { text: "उलटी हो गईं सब तदबीरें, कुछ न दवा ने काम किया\nदेखा इस बीमारी-ए-दिल ने आख़िर काम तमाम किया", author: "मीर तक़ी मीर" },
+    { text: "सारे जहाँ से अच्छा हिंदोस्ताँ हमारा\nहम बुलबुलें हैं इसकी, ये गुलसिताँ हमारा", author: "अल्लामा इक़बाल" },
+    { text: "खुदी को कर बुलंद इतना कि हर तक़दीर से पहले\nखुदा बंदे से खुद पूछे बता तेरी रज़ा क्या है", author: "अल्लामा इक़बाल" },
+    { text: "न किसी की आँख का नूर हूँ, न किसी के दिल का क़रार हूँ\nजो किसी के काम न आ सके, मैं वो एक मुश्त-ए-ग़ुबार हूँ", author: "बहादुर शाह ज़फ़र" },
+    { text: "उम्र-ए-दराज़ माँग कर लाए थे चार दिन\nदो आरज़ू में कट गए दो इंतज़ार में", author: "बहादुर शाह ज़फ़र" },
+    { text: "गोरी सोवे सेज पर, मुख पर डारे केस\nचल खुसरो घर आपने, रैन भई चहुँ देस", author: "अमीर ख़ुसरो" },
+    { text: "उर्दू है जिसका नाम हमीं जानते हैं 'दाग़'\nसारे जहाँ में धूम हमारी ज़बान की है", author: "दाग़ देहलवी" },
+    { text: "तुम मेरे पास होते हो गोया\nजब कोई दूसरा नहीं होता", author: "मोमिन ख़ान मोमिन" },
+  ],
 
   // FM stations, identified by their Radio Browser (radio-browser.info)
   // station UUID. The live stream URL is resolved at play time via their
@@ -134,17 +171,45 @@ const CONFIG = {
 };
 
 /* --------------------------------------------------------------------------
+   Session-wide "already shown" tracking, shared across every source. Even
+   with a random result window (Met) or many search terms (Calm), the same
+   term can get re-picked within a session and hand back mostly-the-same
+   batch — this is the actual backstop against that reading as "repeats".
+   Capped so a very long session eventually lets old content resurface
+   instead of the set growing forever.
+   -------------------------------------------------------------------------- */
+
+const shownUrls = new Set();
+
+function markShown(url) {
+  shownUrls.add(url);
+  if (shownUrls.size > 400) shownUrls.clear();
+}
+
+// Avoid re-picking the same search term as the immediately previous fill
+// for a given source — cheap insurance against "just showed this exact
+// clump of results" right after a queue refill.
+function pickTerm(terms, source) {
+  if (terms.length <= 1) return terms[0];
+  let term = terms[Math.floor(Math.random() * terms.length)];
+  if (term === source.lastTerm) {
+    term = terms[Math.floor(Math.random() * terms.length)];
+  }
+  source.lastTerm = term;
+  return term;
+}
+
+/* --------------------------------------------------------------------------
    Wallpaper source: The Met Open Access API, with a Picsum fallback
    -------------------------------------------------------------------------- */
 
 const Met = {
   endpoint: "https://collectionapi.metmuseum.org/public/collection/v1",
   queue: [],
+  lastTerm: null,
 
   async fill() {
-    const term = CONFIG.metSearchTerms[
-      Math.floor(Math.random() * CONFIG.metSearchTerms.length)
-    ];
+    const term = pickTerm(CONFIG.metSearchTerms, this);
     const params = new URLSearchParams({
       departmentId: String(CONFIG.metDepartmentId),
       hasImages: "true",
@@ -165,12 +230,15 @@ const Met = {
 
   async next() {
     // A handful of search hits 404 or lack a usable image (deaccessioned,
-    // restricted, etc.) — skip a few before giving up to the Picsum fallback.
+    // restricted, etc.), or turn out to be something already shown this
+    // session — skip a few before giving up to the Picsum fallback.
     for (let attempt = 0; attempt < 5; attempt++) {
       if (this.queue.length === 0) await this.fill();
       const id = this.queue.pop();
       try {
-        return await this.fetchInfo(id);
+        const photo = await this.fetchInfo(id);
+        if (shownUrls.has(photo.url)) throw new Error("Already shown this session");
+        return photo;
       } catch (err) {
         console.warn(`Met object ${id} unusable, trying next:`, err.message);
       }
@@ -225,11 +293,10 @@ const Posters = {
 const Calm = {
   endpoint: "https://commons.wikimedia.org/w/api.php",
   queue: [],
+  lastTerm: null,
 
   async fill() {
-    const term = CONFIG.calmSearchTerms[
-      Math.floor(Math.random() * CONFIG.calmSearchTerms.length)
-    ];
+    const term = pickTerm(CONFIG.calmSearchTerms, this);
     const params = new URLSearchParams({
       action: "query",
       list: "search",
@@ -254,13 +321,15 @@ const Calm = {
 
   async next() {
     // Full-text search occasionally turns up something non-free (a modern
-    // press photo, a logo) alongside the paintings — skip those rather than
-    // trusting every hit.
+    // press photo, a logo) alongside the paintings, or something already
+    // shown this session — skip those rather than trusting every hit.
     for (let attempt = 0; attempt < 5; attempt++) {
       if (this.queue.length === 0) await this.fill();
       const title = this.queue.pop();
       try {
-        return await this.fetchInfo(title);
+        const photo = await this.fetchInfo(title);
+        if (shownUrls.has(photo.url)) throw new Error("Already shown this session");
+        return photo;
       } catch (err) {
         console.warn(`Commons file "${title}" unusable, trying next:`, err.message);
       }
@@ -391,6 +460,7 @@ const plateNo = document.getElementById("plateNo");
 const plateSource = document.getElementById("plateSource");
 const plateTitle = document.getElementById("plateTitle");
 const plateCredit = document.getElementById("plateCredit");
+const plaqueCouplet = document.getElementById("plaqueCouplet");
 
 document.documentElement.style.setProperty("--rotation-seconds", CONFIG.rotationSeconds);
 
@@ -410,6 +480,17 @@ function renderPlaque() {
   plateSource.textContent = t(SOURCE_I18N_KEYS[lastPhoto.sourceKey]);
   plateTitle.textContent = lastPhoto.titleKey ? t(lastPhoto.titleKey) : lastPhoto.title;
   plateCredit.textContent = lastPhoto.creditKey ? t(lastPhoto.creditKey) : lastPhoto.credit;
+
+  // A couplet is a quiet aside, not a claim about the artwork — decided
+  // once per photo (see showNext) so it doesn't change on a language
+  // toggle, and shown as-is regardless of EN/HI since it's quoting
+  // original-language poetry rather than our own UI chrome.
+  if (lastPhoto.couplet) {
+    plaqueCouplet.textContent = `${lastPhoto.couplet.text}\n— ${lastPhoto.couplet.author}`;
+    plaqueCouplet.hidden = false;
+  } else {
+    plaqueCouplet.hidden = true;
+  }
 }
 
 async function showNext() {
@@ -423,6 +504,7 @@ async function showNext() {
     scheduleNext(4);
     return;
   }
+  markShown(photo.url);
 
   const fit = pickFit(loaded.aspect);
   idleFrame.style.backgroundImage = `url("${loaded.url}")`;
@@ -439,6 +521,9 @@ async function showNext() {
   [activeFrame, idleFrame] = [idleFrame, activeFrame];
 
   plateCount += 1;
+  photo.couplet = Math.random() < CONFIG.coupletFrequency
+    ? CONFIG.couplets[Math.floor(Math.random() * CONFIG.couplets.length)]
+    : null;
   lastPhoto = photo;
   renderPlaque();
 
