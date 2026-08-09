@@ -1,7 +1,8 @@
 # Shutter & Sound
 
-A slow-rotating wall of Indian artwork pulled live from the Met Museum's
-Open Access collection — real title, real artist/culture credit, on a
+A slow-rotating wall mixing Indian art (Met Museum), calm/serene art more
+broadly (Wikimedia Commons — landscapes, gardens, moonlight, portraits), and
+classic Bollywood posters — real title, real artist/culture credit, on a
 museum-style plaque — with a playlist quietly running alongside it.
 
 No build step, no API keys, no backend. Three files.
@@ -30,6 +31,10 @@ Everything you'd want to change lives at the top of `js/app.js`, in the
 | `rotationSeconds` | How long each photograph stays up before the next one fades in. |
 | `metSearchTerms` | List of search terms hitting the Met's Asian Art department — each queue refill picks one at random. Defaults to Indian painting styles (Mughal, Rajput, Pahari, Company, Deccani, Kalighat, miniature). Only CC0 objects with images are shown. |
 | `metDepartmentId` | The Met department to search within. Defaults to `6` (Asian Art). See the [departments endpoint](https://collectionapi.metmuseum.org/public/collection/v1/departments) for others. |
+| `calmSearchTerms` | Search terms hitting Wikimedia Commons' full-text file search (not the Met) — calm/serene themes broader than just Indian art (water lilies, landscapes, gardens, moonlight, portraits). Each queue refill picks one at random. Only public-domain / CC0 / CC-BY(-SA) results are shown. |
+| `bollywoodPosters` | Hand-curated, individually license-verified classic Hindi film posters (`{ title, credit, url }`), all pre-1951 and confirmed "Public domain" on Commons. There's no reliable bulk source for these — Commons has no umbrella poster category. |
+| `posterFrequency` | Fraction (0–1) of wall turns that show a Bollywood poster instead of art. Kept low since there are only a handful of posters. |
+| `metFrequency` | Of the non-poster turns, the fraction that pull from the Met (Indian art) vs. Commons (calm/serene, broader). |
 | `batchSize` | How many candidate objects to fetch per search query before reshuffling. |
 | `spotifyPlaylistId` | The ID from a Spotify playlist share link: `open.spotify.com/playlist/`**`<this part>`**`?si=...`. Swap in your own playlist any time. |
 | `weatherFallback` | `{ lat, lon, label: { en, hi } }` used for the header's weather readout when the visitor declines the geolocation prompt. |
@@ -69,11 +74,25 @@ It's a static site — any of these work with zero configuration:
 
 ## Notes on the sources
 
-- Images and their metadata come from the [Met Open Access
+- Indian art comes from the [Met Open Access
   API](https://metmuseum.github.io/), which is free to use without a key.
-  Only objects flagged `isPublicDomain` (CC0) are shown. The plaque displays
-  the title and artist/culture credit pulled straight from each object's
-  Met record.
+  Only objects flagged `isPublicDomain` (CC0) are shown.
+- Calm/serene art comes from a Wikimedia Commons full-text file search
+  (public, no key). Results are filtered to a clearly free license
+  (public domain / CC0 / CC-BY / CC-BY-SA) and sanity-checked for garbled
+  metadata (some scanned book pages have a whole preface paragraph in the
+  "Artist" field; some captions carry raw Wikidata markup) before showing.
+  The Art Institute of Chicago's API was tried first — great data (the
+  actual Monet *Water Lilies*), but their IIIF image server sends
+  `cross-origin-resource-policy: same-origin` plus a Cloudflare
+  bot-challenge on the image bytes, which blocks hotlinking outright, so it
+  couldn't be used from a static site.
+- Bollywood posters have no reliable bulk source (no umbrella Commons
+  category, and Wikidata's per-film image data is too noisy — mixed in
+  red-carpet photos, unrelated films, stills), so they're a small
+  hand-curated, individually-verified list instead.
+- The plaque always displays the real title and artist/culture credit
+  pulled straight from the source's own record.
 - Music plays through Spotify's own official embedded player (an `<iframe>`
   pointed at `open.spotify.com/embed/...`) — this project doesn't host or
   stream any audio itself.
