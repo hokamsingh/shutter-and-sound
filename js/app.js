@@ -1,9 +1,9 @@
 /* ==========================================================================
    Shutter & Sound
-   A slow-rotating wall of photographs pulled live from Wikimedia Commons'
-   "Featured pictures" category (public, no key required), each shown with
-   its real title and photographer credit on a museum-style plaque.
-   Falls back to Lorem Picsum if Commons can't be reached (offline, CORS,
+   A slow-rotating wall of Indian artwork pulled live from the Met Museum's
+   Open Access API (free, no key, CC0-only), each shown with its real title
+   and artist/culture credit on a museum-style plaque.
+   Falls back to Lorem Picsum if the Met can't be reached (offline, CORS,
    flaky network) so the page never sits on a blank frame.
    ========================================================================== */
 
@@ -11,20 +11,21 @@ const CONFIG = {
   // How long each photograph stays on screen, in seconds.
   rotationSeconds: 16,
 
-  // Any Wikimedia Commons categories work here — mix in your own themes,
-  // e.g. "Category:Quality images of night skies". Each queue refill picks
-  // one category at random, so the wall cycles through all of them over time.
-  commonsCategories: [
-    "Category:Mughal miniatures",
-    "Category:Rajput painting",
-    "Category:Pahari painting",
-    "Category:Madhubani painting",
-    "Category:Tanjore paintings",
-    "Category:Kalighat painting",
-    "Category:Warli paintings",
+  // Search terms hitting the Met's Asian Art department (id 6). Each queue
+  // refill picks one at random, so the wall cycles through all of them over
+  // time. Swap in your own — anything that returns CC0 hits with images works.
+  metDepartmentId: 6,
+  metSearchTerms: [
+    "Mughal painting",
+    "Rajput painting",
+    "Pahari painting",
+    "Company painting India",
+    "Deccani painting",
+    "Kalighat painting",
+    "Indian miniature painting",
   ],
 
-  // How many candidate images to pull from a category per batch.
+  // How many candidate objects to pull per search query.
   batchSize: 60,
 
   // Paste the playlist ID from a Spotify share link:
@@ -37,64 +38,57 @@ const CONFIG = {
 };
 
 /* --------------------------------------------------------------------------
-   Wallpaper source: Wikimedia Commons, with a Picsum fallback
+   Wallpaper source: The Met Open Access API, with a Picsum fallback
    -------------------------------------------------------------------------- */
 
-const Commons = {
-  endpoint: "https://commons.wikimedia.org/w/api.php",
+const Met = {
+  endpoint: "https://collectionapi.metmuseum.org/public/collection/v1",
   queue: [],
 
   async fill() {
-    const category = CONFIG.commonsCategories[
-      Math.floor(Math.random() * CONFIG.commonsCategories.length)
+    const term = CONFIG.metSearchTerms[
+      Math.floor(Math.random() * CONFIG.metSearchTerms.length)
     ];
     const params = new URLSearchParams({
-      action: "query",
-      list: "categorymembers",
-      cmtitle: category,
-      cmtype: "file",
-      cmlimit: String(CONFIG.batchSize),
-      format: "json",
-      origin: "*",
+      departmentId: String(CONFIG.metDepartmentId),
+      hasImages: "true",
+      q: term,
     });
-    const res = await fetch(`${this.endpoint}?${params}`);
-    if (!res.ok) throw new Error(`Commons list failed: ${res.status}`);
+    const res = await fetch(`${this.endpoint}/search?${params}`);
+    if (!res.ok) throw new Error(`Met search failed: ${res.status}`);
     const data = await res.json();
-    const titles = (data?.query?.categorymembers || []).map((m) => m.title);
-    if (!titles.length) throw new Error("Commons returned no titles");
-    this.queue = shuffle(titles);
+    const ids = (data.objectIDs || []).slice(0, CONFIG.batchSize);
+    if (!ids.length) throw new Error("Met search returned no objects");
+    this.queue = shuffle(ids);
   },
 
   async next() {
-    if (this.queue.length === 0) await this.fill();
-    const title = this.queue.pop();
-    return this.fetchInfo(title);
+    // A handful of search hits 404 or lack a usable image (deaccessioned,
+    // restricted, etc.) — skip a few before giving up to the Picsum fallback.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (this.queue.length === 0) await this.fill();
+      const id = this.queue.pop();
+      try {
+        return await this.fetchInfo(id);
+      } catch (err) {
+        console.warn(`Met object ${id} unusable, trying next:`, err.message);
+      }
+    }
+    throw new Error("Met: exhausted retries without a usable object");
   },
 
-  async fetchInfo(title) {
-    const params = new URLSearchParams({
-      action: "query",
-      titles: title,
-      prop: "imageinfo",
-      iiprop: "url|extmetadata",
-      iiurlwidth: "1920",
-      format: "json",
-      origin: "*",
-    });
-    const res = await fetch(`${this.endpoint}?${params}`);
-    if (!res.ok) throw new Error(`Commons info failed: ${res.status}`);
+  async fetchInfo(id) {
+    const res = await fetch(`${this.endpoint}/objects/${id}`);
+    if (!res.ok) throw new Error(`Met object failed: ${res.status}`);
     const data = await res.json();
-    const pages = data?.query?.pages || {};
-    const page = Object.values(pages)[0];
-    const info = page?.imageinfo?.[0];
-    if (!info) throw new Error("No imageinfo in response");
-
-    const meta = info.extmetadata || {};
+    if (!data.isPublicDomain || !data.primaryImage) {
+      throw new Error("Met object has no usable public-domain image");
+    }
     return {
-      url: info.thumburl || info.url,
-      title: stripTags(meta.ObjectName?.value || meta.ImageDescription?.value || title.replace(/^File:/, "")),
-      credit: stripTags(meta.Artist?.value || meta.Credit?.value || "Unknown photographer"),
-      source: "Wikimedia Commons",
+      url: data.primaryImage,
+      title: data.title || "Untitled",
+      credit: data.artistDisplayName || data.culture || "Unknown artist",
+      source: "The Metropolitan Museum of Art",
     };
   },
 };
@@ -113,7 +107,7 @@ const Picsum = {
 
 async function fetchNextPhoto() {
   try {
-    return await Commons.next();
+    return await Met.next();
   } catch (err) {
     console.warn("Falling back to Picsum:", err.message);
     return Picsum.next();
