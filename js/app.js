@@ -30,6 +30,10 @@ const CONFIG = {
   // Paste the playlist ID from a Spotify share link:
   // open.spotify.com/playlist/<THIS PART>?si=...
   spotifyPlaylistId: "2AVjI8Z57bqMJVtU3V9X1Q",
+
+  // Used for the weather readout when the visitor declines the geolocation
+  // prompt (or their browser lacks it).
+  weatherFallback: { lat: 28.6139, lon: 77.2090, label: "New Delhi" },
 };
 
 /* --------------------------------------------------------------------------
@@ -248,3 +252,73 @@ soundToggle.addEventListener("click", () => {
     soundLoaded = true;
   }
 });
+
+/* --------------------------------------------------------------------------
+   IST clock + local weather — sits next to the mark, top left
+   -------------------------------------------------------------------------- */
+
+const istClock = document.getElementById("istClock");
+const localWeather = document.getElementById("localWeather");
+
+const istFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+function updateClock() {
+  istClock.textContent = `${istFormatter.format(new Date())} IST`;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+const WEATHER_DESCRIPTIONS = {
+  0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
+  45: "Fog", 48: "Fog",
+  51: "Drizzle", 53: "Drizzle", 55: "Drizzle",
+  61: "Rain", 63: "Rain", 65: "Heavy rain",
+  71: "Snow", 73: "Snow", 75: "Heavy snow",
+  80: "Showers", 81: "Showers", 82: "Violent showers",
+  95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm",
+};
+
+async function fetchWeather(lat, lon) {
+  const params = new URLSearchParams({
+    latitude: lat,
+    longitude: lon,
+    current_weather: "true",
+  });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  if (!res.ok) throw new Error(`Weather fetch failed: ${res.status}`);
+  const data = await res.json();
+  const current = data?.current_weather;
+  if (!current) throw new Error("No current_weather in response");
+  const desc = WEATHER_DESCRIPTIONS[current.weathercode] || "—";
+  return `${Math.round(current.temperature)}°C · ${desc}`;
+}
+
+function showFallbackWeather() {
+  const { lat, lon, label } = CONFIG.weatherFallback;
+  fetchWeather(lat, lon)
+    .then((text) => { localWeather.textContent = `${text} (${label})`; })
+    .catch(() => { localWeather.textContent = ""; });
+}
+
+function showLocalWeather() {
+  if (!navigator.geolocation) {
+    showFallbackWeather();
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      fetchWeather(pos.coords.latitude, pos.coords.longitude)
+        .then((text) => { localWeather.textContent = text; })
+        .catch(showFallbackWeather);
+    },
+    showFallbackWeather,
+    { timeout: 6000 }
+  );
+}
+showLocalWeather();
